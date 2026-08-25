@@ -102,7 +102,7 @@ class Ui(QtWidgets.QWidget):
         self.connect_gui_param_to_dialog('footpedal_device', self.gui_configuration.footpedal_device.get_id(), DialogType.FILE)
 
         self.button_save_configuration = self.findChild(QtWidgets.QPushButton, 'pushButton_save_configuration')
-        self.button_save_configuration.clicked.connect(self.gui_configuration.save)
+        self.button_save_configuration.clicked.connect(self.save_configuration)
 
         self.button_reload_configuration = self.findChild(QtWidgets.QPushButton, 'pushButton_reload_configuration')
         self.button_reload_configuration.clicked.connect(self.reload_configuration)
@@ -149,6 +149,14 @@ class Ui(QtWidgets.QWidget):
         self.gui_configuration.params[param_id].set(folder)
         text_edit.setText(folder)
 
+    def save_configuration(self):
+        for param_id, text_edit in self.gui_param_dialogs.items():
+            value = text_edit.toPlainText().strip()
+            self.gui_configuration.params[param_id].set(value)
+
+        self.gui_configuration.save()
+        self.print_info("Configuration saved")
+
     def reload_configuration(self):
         print('Reloading Configuration')
         self.gui_configuration.reload()
@@ -168,7 +176,7 @@ class Ui(QtWidgets.QWidget):
             args = ['--launch_file', str(self.gui_configuration.launch_file.get()), 
                     '-l', launch_file_adf_indices, 
                     '-a', self.active_volume_adf,
-                    '--plugins', '/home/userstudy/catkin_ws/src/ambf_spacenav_plugin/build/libspacenav_plugin.so',
+                    '--plugins', '/home/amunawa2/catkin_ws/src/ambf_spacenav_plugin/build/libspacenav_plugin.so',
                     # "--spf", '/home/nimesh/ambf_spacenav_plugin/example/spacenav_config.yaml', # commenting out to try other SpaceNav
                     # "--spf", '/home/userstudy/catkin_ws/src/ambf_spacenav_plugin/example/spacenav_config.yaml',
                     "--nt", "2",
@@ -176,7 +184,7 @@ class Ui(QtWidgets.QWidget):
             self._current_args = args
             if self.button_video_record.isChecked(): # for video recording pluginF
                 # if self.is_ready_to_record(): # can't check if ready to record because simulator can't be running yet
-                self.add_plugin('/home/userstudy/ambf_video_recording/build/libsimulator_video_recording.so')
+                self.add_plugin('/home/amunawa2/ambf_video_recording/build/libsimulator_video_recording.so')
             # self._current_args = self.process_arg_list(self._current_args)
             print("--fp", str(self.gui_configuration.footpedal_device.get()))
             print(f"Starting simulation with arguments: {self._current_args}")
