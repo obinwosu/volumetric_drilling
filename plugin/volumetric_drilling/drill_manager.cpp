@@ -42,6 +42,7 @@
 
 #include "drill_manager.h"
 #include <boost/program_options.hpp>
+#include <cmath>
 
 DrillManager::DrillManager(){
     m_units_mmToSim = 0.01007;
@@ -114,6 +115,13 @@ int DrillManager::init(afWorldPtr a_worldPtr, CameraPanelManager* a_panelManager
 
     m_activeDrillIdx = m_drills.size() - 1;
     m_activeDrill = m_drills[m_activeDrillIdx];
+    if (var_map.count("sb")){
+        int sb = var_map["sb"].as<int>();
+        if (!setDrillSizeMm(sb)){
+            cerr << "WARNING! Invalid --sb " << sb
+                 << " mm; keeping default " << m_activeDrill->m_name << endl;
+        }
+    }
     showOnlyActive();
 
     m_dX = var_map["ds"].as<float>();
@@ -395,6 +403,183 @@ void DrillManager::reset(){
     updatePoseFromCursors();
 }
 
+static cVector3d worldToVolumeLocal(const cVector3d& pWorld, const cTransform& volumePose)
+{
+    return cTranspose(volumePose.getLocalRot()) * (pWorld - volumePose.getLocalPos());
+}
+
+static bool inExpandedAabb(const cVector3d& pLocal, const cVector3d& half)
+{
+    return (fabs(pLocal.x()) <= half.x())
+        && (fabs(pLocal.y()) <= half.y())
+        && (fabs(pLocal.z()) <= half.z());
+}
+
+static double vecComp(const cVector3d& v, int i)
+{
+    return (i == 0) ? v.x() : (i == 1) ? v.y() : v.z();
+}
+
+// Slab test. tEnter is the near hit along the ray (may be negative if origin is inside).
+static bool rayAabbIntersect(const cVector3d& origin,
+                             const cVector3d& dir,
+                             const cVector3d& half,
+                             double& tEnter,
+                             double& tExit)
+{
+    tEnter = -1.0e30;
+    tExit = 1.0e30;
+    for (int i = 0; i < 3; i++){
+        double oi = vecComp(origin, i);
+        double di = vecComp(dir, i);
+        double h = vecComp(half, i);
+        if (fabs(di) < 1e-12){
+            if (oi < -h || oi > h){
+                return false;
+            }
+            continue;
+        }
+        double t0 = (-h - oi) / di;
+        double t1 = ( h - oi) / di;
+        if (t0 > t1){
+            double tmp = t0;
+            t0 = t1;
+            t1 = tmp;
+        }
+        tEnter = cMax(tEnter, t0);
+        tExit = cMin(tExit, t1);
+        if (tEnter > tExit){
+            return false;
+        }
+    }
+    return tExit >= 0.0;
+}
+
+static cVector3d volumeLocalToWorld(const cVector3d& pLocal, const cTransform& volumePose)
+{
+    return volumePose.getLocalPos() + volumePose.getLocalRot() * pLocal;
+}
+
+bool DrillManager::snapToCameraView(const cVector3d& volumeOrigin,
+                                    const cVector3d& volumeDims,
+                                    const cTransform& volumePose)
+{
+    if (!m_mainCamera){
+        return false;
+    }
+
+    cVector3d camPos = m_mainCamera->getLocalPos();
+    double volR = 0.5 * cMax(cMax(volumeDims.x(), volumeDims.y()), volumeDims.z());
+    if (volR < 1e-6){
+        volR = 0.5;
+    }
+    cVector3d right = m_mainCamera->getRightVector();
+    cVector3d up = m_mainCamera->getUpVector();
+    // Aim slightly off-center so the burr sits in view without covering volume center.
+    cVector3d aim = volumeOrigin + right * (0.05 * volR) + up * (-0.04 * volR);
+    cVector3d worldDir = aim - camPos;
+    if (worldDir.length() < 1e-6){
+        worldDir = cVector3d(1.0, 0.0, 0.0);
+    }
+    worldDir.normalize();
+    cVector3d towardCam = -worldDir;
+
+    double burrR = m_activeDrill ? (m_activeDrill->m_size * 0.5) : 0.02;
+    double maxR = burrR;
+    for (int i = 1; i < (int)m_toolCursorRadius.size() && i < (int)m_toolCursorList.size(); i++){
+        maxR = cMax(maxR, m_toolCursorRadius[i]);
+    }
+    const double kStandoffMm = 10.0;
+    const double aabbPad = 0.05;
+    double standoff = cMax(burrR + kStandoffMm * m_units_mmToSim, aabbPad);
+
+    cVector3d geomHalf(volumeDims.x() * 0.5, volumeDims.y() * 0.5, volumeDims.z() * 0.5);
+    cVector3d expandedHalf(geomHalf.x() + maxR + aabbPad,
+                           geomHalf.y() + maxR + aabbPad,
+                           geomHalf.z() + maxR + aabbPad);
+
+    auto anyCursorInside = [&](const cVector3d& tip) -> bool {
+        cVector3d n_x = m_T_d.getLocalRot().getCol0() * m_dX;
+        int n = (int)m_toolCursorList.size();
+        if (n < 1){
+            n = 1;
+        }
+        for (int i = 0; i < n; i++){
+            cVector3d P = tip + n_x * i;
+            if (inExpandedAabb(worldToVolumeLocal(P, volumePose), expandedHalf)){
+                return true;
+            }
+        }
+        return false;
+    };
+
+    cVector3d oLocal = worldToVolumeLocal(camPos, volumePose);
+    cVector3d dLocal = cTranspose(volumePose.getLocalRot()) * worldDir;
+    if (dLocal.length() < 1e-6){
+        dLocal = cVector3d(1.0, 0.0, 0.0);
+    }
+    dLocal.normalize();
+
+    cVector3d tip;
+    if (inExpandedAabb(oLocal, expandedHalf)){
+        tip = camPos + worldDir * 0.2;
+    }
+    else{
+        double tEnter = 0.0;
+        double tExit = 0.0;
+        if (rayAabbIntersect(oLocal, dLocal, geomHalf, tEnter, tExit) && tEnter > 1e-6){
+            cVector3d hitLocal = oLocal + dLocal * tEnter;
+            cVector3d hitWorld = volumeLocalToWorld(hitLocal, volumePose);
+            tip = hitWorld - worldDir * standoff;
+        }
+        else{
+            tip = volumeOrigin - worldDir * (volR + standoff);
+        }
+    }
+
+    const double step = 0.02;
+    for (int iter = 0; iter < 80 && anyCursorInside(tip); iter++){
+        tip += towardCam * step;
+    }
+
+    if (m_hapticDevice){
+        m_hapticDevice->setForce(cVector3d(0., 0., 0.));
+    }
+    m_T_d.setLocalPos(tip);
+    if (m_drillReferenceBody){
+        m_drillReferenceBody->setLocalTransform(m_T_d);
+    }
+    toolCursorsPosUpdate(m_T_d);
+    toolCursorsInitialize();
+    updatePoseFromCursors();
+    beginVolumeContactSuppression(10);
+    return true;
+}
+
+void DrillManager::beginVolumeContactSuppression(int ticks)
+{
+    m_suppressVolumeContact = true;
+    m_suppressVolumeContactTicks = ticks;
+}
+
+void DrillManager::tickVolumeContactSuppression(bool anyCursorInContact)
+{
+    if (!m_suppressVolumeContact){
+        return;
+    }
+    m_suppressVolumeContactTicks--;
+    // Always hold at least one physics tick so stale pre-snap contact cannot remove voxels.
+    if (m_suppressVolumeContactTicks <= 0){
+        m_suppressVolumeContact = false;
+        m_suppressVolumeContactTicks = 0;
+        return;
+    }
+    if (!anyCursorInContact && m_suppressVolumeContactTicks <= 8){
+        m_suppressVolumeContact = false;
+        m_suppressVolumeContactTicks = 0;
+    }
+}
+
 ///
 /// \brief This method checks for collision between the tool shaft and the volume.
 /// The error between the proxy and goal position of each of the shaft tool cursors is constantly
@@ -478,6 +663,30 @@ void DrillManager::updatePoseFromCursors(){
             m_audioSource->setSourcePos(newDrillPos);
         }
     }
+}
+
+bool DrillManager::setDrillSizeMm(int burrSizeMm)
+{
+    string targetName = to_string(burrSizeMm) + "mm";
+    for (int di = 0; di < (int)m_drills.size(); di++){
+        if (m_drills[di]->m_name == targetName){
+            m_activeDrillIdx = di;
+            m_activeDrill = m_drills[di];
+            if (m_burrMesh){
+                m_burrMesh->setRadius(m_activeDrill->m_size * 0.5);
+            }
+            if (!m_toolCursorList.empty() && m_toolCursorList[0]){
+                m_toolCursorList[0]->setRadius(m_activeDrill->m_size * 0.5);
+            }
+            if (m_panelManager && m_sizeLabel){
+                m_panelManager->setText(m_sizeLabel, "Drill Type: " + m_activeDrill->m_name);
+            }
+            showOnlyActive();
+            cerr << "INFO! Starting burr set to " << m_activeDrill->m_name << endl;
+            return true;
+        }
+    }
+    return false;
 }
 
 void DrillManager::cycleDrillTypes(){

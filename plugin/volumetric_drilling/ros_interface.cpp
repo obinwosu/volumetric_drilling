@@ -42,6 +42,7 @@
 //==============================================================================
 #include "ros_interface.h"
 #include <ambf_server/RosComBase.h>
+#include <geometry_msgs/Pose.h>
 
 using namespace std;
 
@@ -53,6 +54,8 @@ DrillingPublisher::~DrillingPublisher(){
     m_voxelsRemovalPub.shutdown();
     m_drillSizePub.shutdown();
     m_volumeInfoPub.shutdown();
+    m_forcefeedbackPub.shutdown();
+    m_drillRepositionPub.shutdown();
 }
 
 void DrillingPublisher::init(string a_namespace, string a_plugin){
@@ -62,6 +65,7 @@ void DrillingPublisher::init(string a_namespace, string a_plugin){
     m_drillSizePub = m_rosNode->advertise<volumetric_drilling_msgs::DrillSize>(a_namespace + "/" + a_plugin + "/drill_size", 1, true);
     m_volumeInfoPub = m_rosNode->advertise<volumetric_drilling_msgs::VolumeInfo>(a_namespace + "/" + a_plugin + "/volume_info", 1, true);
     m_forcefeedbackPub = m_rosNode->advertise<geometry_msgs::WrenchStamped>(a_namespace + "/" + a_plugin + "/drill_force_feedback", 1, true);
+    m_drillRepositionPub = m_rosNode->advertise<volumetric_drilling_msgs::DrillReposition>(a_namespace + "/" + a_plugin + "/drill_reposition", 1, true);
 }
 
 void DrillingPublisher::publishDrillSize(int burrSize, double time){
@@ -138,4 +142,25 @@ void DrillingPublisher::publishForceFeedback(cVector3d& force, cVector3d& moment
     m_force_feedback_msg.wrench.torque.z = moment.z();
 
     m_forcefeedbackPub.publish(m_force_feedback_msg);
+}
+
+static void fillPoseMsg(geometry_msgs::Pose& poseMsg, const cTransform& T)
+{
+    cQuaternion quat;
+    quat.fromRotMat(T.getLocalRot());
+    poseMsg.position.x = T.getLocalPos().x();
+    poseMsg.position.y = T.getLocalPos().y();
+    poseMsg.position.z = T.getLocalPos().z();
+    poseMsg.orientation.x = quat.x;
+    poseMsg.orientation.y = quat.y;
+    poseMsg.orientation.z = quat.z;
+    poseMsg.orientation.w = quat.w;
+}
+
+void DrillingPublisher::publishDrillReposition(const cTransform& poseFrom, const cTransform& poseTo, double time)
+{
+    m_drill_reposition_msg.header.stamp.fromSec(time);
+    fillPoseMsg(m_drill_reposition_msg.pose_from, poseFrom);
+    fillPoseMsg(m_drill_reposition_msg.pose_to, poseTo);
+    m_drillRepositionPub.publish(m_drill_reposition_msg);
 }

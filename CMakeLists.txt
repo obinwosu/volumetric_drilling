@@ -51,6 +51,7 @@ find_package(catkin COMPONENTS volumetric_drilling_msgs)
 # Find libudev
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(UDEV REQUIRED libudev)
+find_package(X11 REQUIRED)
 
 include_directories(${AMBF_INCLUDE_DIRS})
 include_directories(${Boost_INCLUDE_DIRS})
@@ -90,7 +91,7 @@ add_library(volumetric_drilling SHARED
     ${vol_plugin_prefix}/video_recording_controller.h
     ${vol_plugin_prefix}/video_recording_controller.cpp)
 add_dependencies(volumetric_drilling ${catkin_EXPORTED_TARGETS})
-target_link_libraries (volumetric_drilling ${Boost_LIBRARIES} ${AMBF_LIBRARIES} ${catkin_LIBRARIES})
+target_link_libraries (volumetric_drilling ${Boost_LIBRARIES} ${AMBF_LIBRARIES} ${catkin_LIBRARIES} ${X11_LIBRARIES})
 set_property(TARGET volumetric_drilling PROPERTY POSITION_INDEPENDENT_CODE TRUE)
 
 add_library(camera_hmd plugin/camera_hmd/hmd.cpp plugin/camera_hmd/hmd.h)

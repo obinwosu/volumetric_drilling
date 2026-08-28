@@ -45,9 +45,16 @@
 
 #include "volumetric_drilling.h"
 #include <boost/program_options.hpp>
+#include <cctype>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <sstream>
+
+#define GLFW_EXPOSE_NATIVE_X11
+#include <GLFW/glfw3native.h>
+#include <X11/Xlib.h>
+#include <X11/keysym.h>
 
 using namespace std;
 namespace fs = std::filesystem;
@@ -75,11 +82,45 @@ int afVolmetricDrillingPlugin::init(int argc, char **argv, const afWorldPtr a_af
             ("dm", p_opt::value<string>()->default_value("dark_metal_brushed.jpg"), "Drill's Matcap Filename (Should be placed in ./resources/matcap/ folder)")
             ("fp", p_opt::value<string>()->default_value("/dev/input/js0"), "Footpedal joystick input file description E.g. /dev/input/js0)")
             ("mute", p_opt::value<bool>()->default_value(false), "Mute")
-            ("gcdr", p_opt::value<double>()->default_value(30.0), "Gaze Calibration Marker Motion Duration");
+            ("gcdr", p_opt::value<double>()->default_value(30.0), "Gaze Calibration Marker Motion Duration")
+            ("sb", p_opt::value<int>()->default_value(6), "Starting burr size in mm (1, 2, 4, or 6). Default 6")
+            ("anatomy_adf", p_opt::value<string>()->default_value(""), "Path to anatomy ADF (for laterality)")
+            ("session_user", p_opt::value<string>()->default_value(""), "Study session user / participant name")
+            ("session_anatomy", p_opt::value<string>()->default_value(""), "Study session anatomy display name");
 
     p_opt::variables_map var_map;
     p_opt::store(p_opt::command_line_parser(argc, argv).options(cmd_opts).allow_unregistered().run(), var_map);
     p_opt::notify(var_map);
+
+    m_sessionUser = var_map["session_user"].as<string>();
+    m_sessionAnatomy = var_map["session_anatomy"].as<string>();
+
+    // Prefer explicit --anatomy_adf; fall back to AMBF -a if present in argv.
+    string anatomyAdfPath = var_map["anatomy_adf"].as<string>();
+    if (anatomyAdfPath.empty()){
+        anatomyAdfPath = findAnatomyAdfPathFromArgs(argc, argv);
+    }
+    m_anatomyLaterality = readLateralityFromAdf(anatomyAdfPath);
+    if (m_sessionAnatomy.empty() && !anatomyAdfPath.empty()){
+        // Fallback: basename without .yaml
+        string base = anatomyAdfPath;
+        size_t slash = base.find_last_of("/\\");
+        if (slash != string::npos){
+            base = base.substr(slash + 1);
+        }
+        size_t dot = base.rfind(".yaml");
+        if (dot != string::npos){
+            base = base.substr(0, dot);
+        }
+        m_sessionAnatomy = base;
+    }
+    if (!m_anatomyLaterality.empty()){
+        cerr << "INFO! Anatomy laterality=" << m_anatomyLaterality
+             << " from " << anatomyAdfPath << endl;
+    }
+    else if (!anatomyAdfPath.empty()){
+        cerr << "INFO! No laterality in anatomy ADF " << anatomyAdfPath << endl;
+    }
 
     if(var_map.count("info")){
         std::cout<< cmd_opts << std::endl;
@@ -162,6 +203,7 @@ int afVolmetricDrillingPlugin::init(int argc, char **argv, const afWorldPtr a_af
     m_voxelObj->setUseMaterial(true);
 
     initializeLabels();
+    applyStereoCenteredHud();
 
     // Publish Volume Info
     cTransform volPose = m_volumeObject->getLocalTransform();
@@ -202,6 +244,10 @@ int afVolmetricDrillingPlugin::init(int argc, char **argv, const afWorldPtr a_af
     m_timeSinceLastCalibration = 0.0;
 
     m_originalCameraTransform = m_mainCamera->getLocalTransform();
+    m_volumeLookAt = m_volumeObject->getLocalTransform().getLocalPos();
+    m_cameraHomeUp = m_mainCamera->getUpVector();
+    loadTranstemporalViews();
+    applyLateralityStartupView();
     cFontPtr font = NEW_CFONTCALIBRI36();
     m_calibrationWarningLabel = new cLabel(font);
     m_calibrationWarningLabel->m_fontColor.setBlack();
@@ -237,52 +283,66 @@ void afVolmetricDrillingPlugin::graphicsUpdate(){
     m_volumeObject->getShaderProgram()->setUniformi("uEnableDVR", 1);
 
     static double last_time = 0.0;
-    double dt = m_worldPtr->getWallTime() - last_time;
-    last_time = m_worldPtr->getWallTime();
-    // Update the timer
-    if (m_isRecording) {
-        // m_timeSinceLastCalibration += dt; // Commenting this out only ensures one calibration sequence
-        
-        // Check if 320 seconds passed and not in countdown
-        if (m_timeSinceLastCalibration >= 100 && !m_isCountdownActive) {
-            cerr << "INFO! Starting calibration countdown" << endl;
-            m_isCountdownActive = true;
-            m_countdownTimer = 3.0; // 3-second countdown
-            m_calibrationWarningLabel->setShowEnabled(true);
-            m_calibrationWarningLabel->setShowPanel(true); // Show background
-            m_panelManager.setVisible(m_calibrationWarningLabel, true);
+    double now = m_worldPtr->getWallTime();
+    double dt = now - last_time;
+    last_time = now;
 
-        }
-        m_videoRecordingController.update(m_worldPtr->getCurrentTimeStamp());
-    }
+    // While paused (VR HUD up), do not advance study timers or capture video frames.
+    // Keep last_time current so unpausing does not apply a large catch-up dt.
+    if (!m_simPaused){
+        if (m_isRecording) {
+            // m_timeSinceLastCalibration += dt; // Commenting this out only ensures one calibration sequence
 
-    // Handle active countdown
-    if (m_isCountdownActive) {
-        m_countdownTimer -= dt;
-        int remaining = static_cast<int>(ceil(m_countdownTimer));
-        
-        if (remaining > 0) {
-            string text = "Calibration starting in " + to_string(remaining) + "...\n";
-            text += "Returning to default view";
-            m_panelManager.setText(m_calibrationWarningLabel, text);
+            // Check if 320 seconds passed and not in countdown
+            if (m_timeSinceLastCalibration >= 100 && !m_isCountdownActive) {
+                cerr << "INFO! Starting calibration countdown" << endl;
+                m_isCountdownActive = true;
+                m_countdownTimer = 3.0; // 3-second countdown
+                m_calibrationWarningLabel->setShowEnabled(true);
+                m_calibrationWarningLabel->setShowPanel(true); // Show background
+                m_panelManager.setVisible(m_calibrationWarningLabel, true);
+
+            }
+            m_videoRecordingController.update(m_worldPtr->getCurrentTimeStamp());
         }
-        else {
-            // Countdown complete
-            m_calibrationWarningLabel->setShowEnabled(false);
-            m_calibrationWarningLabel->setShowPanel(false); // Show background
-            m_panelManager.setVisible(m_calibrationWarningLabel, false);
-            m_isCountdownActive = false;
-            // m_timeSinceLastCalibration = 0.0; // Commenting this out only ensures one calibration sequence
-            
-            // Reset camera to original view
-            m_mainCamera->setLocalTransform(m_originalCameraTransform);
-            
-            // Restart calibration sequence
-            cerr << "INFO! Restarting gaze calibration" << endl;
-            m_gazeMarkerController.restart();
+
+        // Handle active countdown
+        if (m_isCountdownActive) {
+            m_countdownTimer -= dt;
+            int remaining = static_cast<int>(ceil(m_countdownTimer));
+
+            if (remaining > 0) {
+                string text = "Calibration starting in " + to_string(remaining) + "...\n";
+                text += "Returning to default view";
+                m_panelManager.setText(m_calibrationWarningLabel, text);
+            }
+            else {
+                // Countdown complete
+                m_calibrationWarningLabel->setShowEnabled(false);
+                m_calibrationWarningLabel->setShowPanel(false); // Show background
+                m_panelManager.setVisible(m_calibrationWarningLabel, false);
+                m_isCountdownActive = false;
+                // m_timeSinceLastCalibration = 0.0; // Commenting this out only ensures one calibration sequence
+
+                // Reset camera to original view
+                m_mainCamera->setLocalTransform(m_originalCameraTransform);
+
+                // Restart calibration sequence
+                cerr << "INFO! Restarting gaze calibration" << endl;
+                m_gazeMarkerController.restart();
+            }
+        }
+        m_gazeMarkerController.update(dt);
+    }
+    if (m_noticeTimer > 0.0){
+        m_noticeTimer -= dt;
+        if (m_noticeTimer <= 0.0){
+            m_panelManager.setVisible(m_noticeLabel, false);
         }
     }
-    m_gazeMarkerController.update(dt);
+    if (m_vrHudVisible){
+        refreshVrHudText();
+    }
     updateButtons();
     m_panelManager.update();
 }
@@ -291,9 +351,34 @@ void afVolmetricDrillingPlugin::physicsUpdate(double dt){
 
     m_worldPtr->getChaiWorld()->computeGlobalPositions(true);
 
+    // HUD pause: freeze drill pose (no haptic velocity) and skip voxel removal / forces.
+    if (m_simPaused){
+        if (m_drillManager.m_toolCursorList.size() > 0 && m_drillManager.m_toolCursorList[0]){
+            m_drillManager.m_toolCursorList[0]->setDeviceLocalForce(0.0, 0.0, 0.0);
+        }
+        if (m_drillManager.m_audioSource && m_drillManager.m_audioState == AudioState::PLAYING){
+            m_drillManager.m_audioSource->stop();
+            m_drillManager.m_audioState = AudioState::STOPPED;
+        }
+        return;
+    }
+
     m_drillManager.update(dt);
 
-    if (m_drillManager.m_toolCursorList[0]->isInContact(m_voxelObj) && m_drillManager.m_targetToolCursorIdx == 0 /*&& (userSwitches == 2)*/)
+    bool anyCursorInContact = false;
+    if (m_voxelObj){
+        for (int i = 0; i < (int)m_drillManager.m_toolCursorList.size(); i++){
+            if (m_drillManager.m_toolCursorList[i] &&
+                m_drillManager.m_toolCursorList[i]->isInContact(m_voxelObj)){
+                anyCursorInContact = true;
+                break;
+            }
+        }
+    }
+    m_drillManager.tickVolumeContactSuppression(anyCursorInContact);
+    const bool skipContact = m_drillManager.isVolumeContactSuppressed();
+
+    if (!skipContact && m_drillManager.m_toolCursorList[0]->isInContact(m_voxelObj) && m_drillManager.m_targetToolCursorIdx == 0 /*&& (userSwitches == 2)*/)
     {
 
         // retrieve contact event
@@ -346,9 +431,12 @@ void afVolmetricDrillingPlugin::physicsUpdate(double dt){
 
     // check if device remains stuck inside voxel object
     // Also orient the force to match the camera rotation
-    cVector3d force = cTranspose(m_mainCamera->getLocalRot()) * m_drillManager.m_targetToolCursor->getDeviceLocalForce();
-    if (m_drillManager.m_isOn){
-        force += (cVector3d(1.0, 1.0, 1.0) * m_waveGenerator.generate(dt));
+    cVector3d force(0.0, 0.0, 0.0);
+    if (!skipContact){
+        force = cTranspose(m_mainCamera->getLocalRot()) * m_drillManager.m_targetToolCursor->getDeviceLocalForce();
+        if (m_drillManager.m_isOn){
+            force += (cVector3d(1.0, 1.0, 1.0) * m_waveGenerator.generate(dt));
+        }
     }
 
     m_drillManager.m_toolCursorList[0]->setDeviceLocalForce(force);
@@ -481,13 +569,178 @@ void afVolmetricDrillingPlugin::updateButtons(){
     }
 
     if (m_drillManager.m_hapticDevice->isDeviceAvailable()){
-        bool val1, val2;
-        m_drillManager.m_hapticDevice->getUserSwitch(1, val1);
-        m_drillManager.m_hapticDevice->getUserSwitch(0, val2);
+        bool btn1 = false; // stylus button 1 (cam-clutch switch index 1)
+        bool btn2 = false; // stylus button 2 (device-clutch switch index 0)
+        m_drillManager.m_hapticDevice->getUserSwitch(1, btn1);
+        m_drillManager.m_hapticDevice->getUserSwitch(0, btn2);
 
-        m_drillManager.m_camClutch |= val1;
-        m_drillManager.m_deviceClutch |= val2;
+        const bool ctrlHeld = isCtrlHeld();
+        const bool shiftHeld = isShiftHeld();
+
+        if (ctrlHeld){
+            // Ctrl + button 2 = zoom/dolly in; Ctrl + button 1 = zoom/dolly out.
+            // Hold for continuous adjust; do not treat as clutch / double-click.
+            const double zoomStep = 0.08;
+            if (btn2){
+                dollyCamera(zoomStep);
+            }
+            if (btn1){
+                dollyCamera(-zoomStep);
+            }
+            m_btn1Prev = btn1;
+            m_btn2Prev = btn2;
+        }
+        else{
+            // Double-click button 1 toggles the pause / session menu.
+            // Use glfw time, not AMBF wall clock — wall clock is rewound on resume.
+            const double doubleClickSec = 0.45;
+            double now = glfwGetTime();
+
+            if (btn1 && !m_btn1Prev){
+                if (m_btn1LastClickTime >= 0.0 && (now - m_btn1LastClickTime) <= doubleClickSec){
+                    setVrHudVisible(!m_vrHudVisible);
+                    m_btn1LastClickTime = -1.0;
+                }
+                else{
+                    m_btn1LastClickTime = now;
+                }
+            }
+            m_btn1Prev = btn1;
+
+            if (shiftHeld){
+                // Shift + button 2: snap drill into view. Not clutch, not a double-tap.
+                if (btn2 && !m_btn2Prev){
+                    requestDrillReposition();
+                }
+                m_btn2Prev = btn2;
+                m_btn2LastClickTime = -1.0;
+                m_drillManager.m_camClutch |= btn1;
+            }
+            else{
+                // Double-tap button 2: jump to side-specific ideal (or rough) transtemporal view.
+                if (btn2 && !m_btn2Prev){
+                    if (m_btn2LastClickTime >= 0.0 && (now - m_btn2LastClickTime) <= doubleClickSec){
+                        if (m_anatomyLaterality == "left" || m_anatomyLaterality == "right"){
+                            applyLateralityStartupView();
+                        }
+                        else{
+                            showNotice("No anatomy laterality set; cannot jump to ideal view");
+                        }
+                        m_btn2LastClickTime = -1.0;
+                    }
+                    else{
+                        m_btn2LastClickTime = now;
+                    }
+                }
+                m_btn2Prev = btn2;
+
+                m_drillManager.m_camClutch |= btn1;
+                m_drillManager.m_deviceClutch |= btn2;
+            }
+        }
     }
+}
+
+bool afVolmetricDrillingPlugin::isCtrlHeld() const
+{
+    // Global X11 keymap: works when focus is on study_gui or another window.
+    Display* dpy = glfwGetX11Display();
+    if (dpy){
+        char keys[32];
+        XQueryKeymap(dpy, keys);
+        auto keyDown = [&](KeySym sym) -> bool {
+            KeyCode code = XKeysymToKeycode(dpy, sym);
+            if (code == 0){
+                return false;
+            }
+            return (keys[code / 8] & (1 << (code % 8))) != 0;
+        };
+        if (keyDown(XK_Control_L) || keyDown(XK_Control_R)){
+            return true;
+        }
+    }
+
+    // Fallback: any AMBF camera window that currently reports Ctrl pressed.
+    auto winCtrl = [](GLFWwindow* win) -> bool {
+        if (!win){
+            return false;
+        }
+        return (glfwGetKey(win, GLFW_KEY_LEFT_CONTROL) == GLFW_PRESS)
+            || (glfwGetKey(win, GLFW_KEY_RIGHT_CONTROL) == GLFW_PRESS);
+    };
+    if (m_mainCamera && winCtrl(m_mainCamera->m_window)){
+        return true;
+    }
+    if (m_stereoCamera && winCtrl(m_stereoCamera->m_window)){
+        return true;
+    }
+    for (const auto& kv : m_cameras){
+        if (kv.second && winCtrl(kv.second->m_window)){
+            return true;
+        }
+    }
+    return false;
+}
+
+bool afVolmetricDrillingPlugin::isShiftHeld() const
+{
+    Display* dpy = glfwGetX11Display();
+    if (dpy){
+        char keys[32];
+        XQueryKeymap(dpy, keys);
+        auto keyDown = [&](KeySym sym) -> bool {
+            KeyCode code = XKeysymToKeycode(dpy, sym);
+            if (code == 0){
+                return false;
+            }
+            return (keys[code / 8] & (1 << (code % 8))) != 0;
+        };
+        if (keyDown(XK_Shift_L) || keyDown(XK_Shift_R)){
+            return true;
+        }
+    }
+
+    auto winShift = [](GLFWwindow* win) -> bool {
+        if (!win){
+            return false;
+        }
+        return (glfwGetKey(win, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS)
+            || (glfwGetKey(win, GLFW_KEY_RIGHT_SHIFT) == GLFW_PRESS);
+    };
+    if (m_mainCamera && winShift(m_mainCamera->m_window)){
+        return true;
+    }
+    if (m_stereoCamera && winShift(m_stereoCamera->m_window)){
+        return true;
+    }
+    for (const auto& kv : m_cameras){
+        if (kv.second && winShift(kv.second->m_window)){
+            return true;
+        }
+    }
+    return false;
+}
+
+void afVolmetricDrillingPlugin::requestDrillReposition()
+{
+    if (!m_volumeObject || !m_mainCamera){
+        showNotice("Cannot reposition drill (no volume or camera)");
+        return;
+    }
+
+    cTransform poseFrom = m_drillManager.m_T_d;
+    cVector3d dims = m_volumeObject->getDimensions();
+    if (!m_drillManager.snapToCameraView(m_volumeLookAt, dims, m_volumeObject->getLocalTransform())){
+        showNotice("Cannot reposition drill");
+        return;
+    }
+
+    if (m_drillManager.m_drillingPub){
+        m_drillManager.m_drillingPub->publishDrillReposition(
+            poseFrom, m_drillManager.m_T_d, m_worldPtr->getCurrentTimeStamp());
+    }
+    showNotice("Drill repositioned");
+    cerr << "INFO! DRILL REPOSITIONED INTO VIEW" << endl;
 }
 
 afCameraPtr afVolmetricDrillingPlugin::findAndAppendCamera(string cam_name){
@@ -500,6 +753,456 @@ afCameraPtr afVolmetricDrillingPlugin::findAndAppendCamera(string cam_name){
         cerr << "WARNING! CAMERA NOT FOUND " << cam_name << endl;
     }
     return cam;
+}
+
+void afVolmetricDrillingPlugin::setCameraRoll(double clockwiseDeg)
+{
+    m_activeCameraRollDeg = clockwiseDeg;
+    m_customViewActive = true;
+    applyCameraRoll(clockwiseDeg);
+    cerr << "INFO! CAMERA ROLL " << clockwiseDeg << " deg CW about view axis" << endl;
+}
+
+void afVolmetricDrillingPlugin::applyCameraRoll(double clockwiseDeg)
+{
+    if (!m_mainCamera){
+        return;
+    }
+
+    cVector3d pos = m_mainCamera->getLocalPos();
+    cVector3d axis = m_volumeLookAt - pos;
+    if (axis.length() < 1e-6){
+        return;
+    }
+    axis.normalize();
+
+    // Home up projected onto the plane perpendicular to the view axis
+    cVector3d refUp = m_cameraHomeUp - axis * (m_cameraHomeUp.dot(axis));
+    if (refUp.length() < 1e-6){
+        cVector3d tmp = (fabs(axis.z()) < 0.9) ? cVector3d(0, 0, 1) : cVector3d(0, 1, 0);
+        refUp = cCross(axis, tmp);
+    }
+    refUp.normalize();
+
+    // Clockwise as seen looking toward the volume (negative right-hand rotation about the look axis)
+    cMatrix3d rot;
+    rot.setAxisAngleRotationDeg(axis, -clockwiseDeg);
+    cVector3d up = rot * refUp;
+
+    m_mainCamera->setView(pos, m_volumeLookAt, up);
+}
+
+string afVolmetricDrillingPlugin::transtemporalViewsPath()
+{
+    namespace fs = std::filesystem;
+    fs::path p = fs::path(__FILE__).parent_path() / ".." / ".." / "ADF" / "world" / "transtemporal_views.yaml";
+    return fs::weakly_canonical(p).string();
+}
+
+void afVolmetricDrillingPlugin::loadTranstemporalViews()
+{
+    m_leftViewSaved = false;
+    m_rightViewSaved = false;
+    ifstream in(transtemporalViewsPath());
+    if (!in.is_open()){
+        cerr << "INFO! No saved transtemporal views at " << transtemporalViewsPath() << endl;
+        return;
+    }
+
+    string line;
+    while (getline(in, line)){
+        if (line.empty()){
+            continue;
+        }
+        size_t first = line.find_first_not_of(" \t");
+        if (first == string::npos || line[first] == '#'){
+            continue;
+        }
+        istringstream ss(line);
+        string side;
+        int valid = 0;
+        double tx, ty, tz, qx, qy, qz, qw;
+        if (!(ss >> side >> valid >> tx >> ty >> tz >> qx >> qy >> qz >> qw)){
+            continue;
+        }
+        cQuaternion q(qw, qx, qy, qz);
+        cMatrix3d rot;
+        q.toRotMat(rot);
+        cTransform T;
+        T.setLocalPos(cVector3d(tx, ty, tz));
+        T.setLocalRot(rot);
+        if (side == "left"){
+            m_leftViewFromHome = T;
+            m_leftViewSaved = (valid != 0);
+        }
+        else if (side == "right"){
+            m_rightViewFromHome = T;
+            m_rightViewSaved = (valid != 0);
+        }
+    }
+    cerr << "INFO! Loaded transtemporal views left=" << m_leftViewSaved
+         << " right=" << m_rightViewSaved << endl;
+}
+
+void afVolmetricDrillingPlugin::saveTranstemporalViews()
+{
+    ofstream out(transtemporalViewsPath());
+    if (!out.is_open()){
+        showNotice("ERROR: could not write " + transtemporalViewsPath(), 4.0);
+        return;
+    }
+
+    out << "# T_world_camera = T_world_home * T_home_view\n";
+    out << "# Volume is never moved. Quaternion is qx qy qz qw.\n";
+
+    auto writeSide = [&out](const string& name, bool valid, const cTransform& T){
+        cQuaternion q;
+        q.fromRotMat(T.getLocalRot());
+        cVector3d p = T.getLocalPos();
+        out << name << " " << (valid ? 1 : 0) << " "
+            << p.x() << " " << p.y() << " " << p.z() << " "
+            << q.x << " " << q.y << " " << q.z << " " << q.w << "\n";
+    };
+    writeSide("left", m_leftViewSaved, m_leftViewFromHome);
+    writeSide("right", m_rightViewSaved, m_rightViewFromHome);
+    out.flush();
+    if (!out.good()){
+        showNotice("ERROR: failed writing " + transtemporalViewsPath(), 4.0);
+        return;
+    }
+    cerr << "INFO! Wrote file " << transtemporalViewsPath() << endl;
+}
+
+void afVolmetricDrillingPlugin::showNotice(const string& text, double durationSec)
+{
+    cerr << text << endl;
+    if (!m_noticeLabel){
+        return;
+    }
+    m_panelManager.setText(m_noticeLabel, text);
+    // Desktop: upper-right. VR: center (set in applyStereoCenteredHud; keep it there).
+    m_panelManager.setPosForCamera(m_noticeLabel, m_mainCamera, 0.985, 0.97,
+                                   PanelReferenceOrigin::UPPER_RIGHT, PanelReferenceType::NORMALIZED);
+    if (m_stereoCamera){
+        m_panelManager.setPosForCamera(m_noticeLabel, m_stereoCamera, 0.5, 0.72,
+                                       PanelReferenceOrigin::CENTER, PanelReferenceType::NORMALIZED);
+    }
+    m_panelManager.setVisible(m_noticeLabel, true);
+    m_noticeTimer = durationSec;
+}
+
+void afVolmetricDrillingPlugin::applyStereoCenteredHud()
+{
+    ensurePauseMenuLabel();
+
+    if (m_stereoCamera){
+        // Desktop corner labels stay on main_camera only; hide their stereo copies.
+        m_panelManager.setVisibleForCamera(m_drillManager.m_sizeLabel, m_stereoCamera, false);
+        m_panelManager.setVisibleForCamera(m_drillManager.m_controlModeLabel, m_stereoCamera, false);
+        m_panelManager.setVisibleForCamera(m_volumeSmoothingLabel, m_stereoCamera, false);
+        m_panelManager.setVisibleForCamera(m_cameraPresetLabel, m_stereoCamera, false);
+
+        // Notices: larger + centered on VR (still event-driven, not part of the toggle HUD).
+        m_panelManager.setPosForCamera(m_noticeLabel, m_stereoCamera, 0.5, 0.72,
+                                       PanelReferenceOrigin::CENTER, PanelReferenceType::NORMALIZED);
+        m_panelManager.setFontScaleForCamera(m_noticeLabel, m_stereoCamera, 1.1);
+    }
+
+    setVrHudVisible(false);
+}
+
+void afVolmetricDrillingPlugin::ensurePauseMenuLabel()
+{
+    if (m_vrHudLabel){
+        return;
+    }
+    cFontPtr font = NEW_CFONTCALIBRI40();
+    m_vrHudLabel = new cLabel(font);
+    m_vrHudLabel->m_fontColor.setBlack();
+    m_vrHudLabel->setFontScale(0.75);
+    m_vrHudLabel->setColor(cColorf(1.0, 1.0, 1.0));
+    m_vrHudLabel->setTransparencyLevel(0.88);
+    m_vrHudLabel->setCornerRadius(12, 12, 12, 12);
+    m_vrHudLabel->setMargins(20, 20, 20, 20);
+    m_vrHudLabel->setShowPanel(true);
+    refreshVrHudText();
+    m_panelManager.addPanel(m_vrHudLabel, 0.5, 0.48, PanelReferenceOrigin::CENTER, PanelReferenceType::NORMALIZED);
+    // Start hidden on every camera; setVrHudVisible toggles visibility.
+    if (m_mainCamera){
+        m_panelManager.setVisibleForCamera(m_vrHudLabel, m_mainCamera, false);
+        m_panelManager.setFontScaleForCamera(m_vrHudLabel, m_mainCamera, 0.65);
+    }
+    if (m_stereoCamera){
+        m_panelManager.setVisibleForCamera(m_vrHudLabel, m_stereoCamera, false);
+        m_panelManager.setFontScaleForCamera(m_vrHudLabel, m_stereoCamera, 0.85);
+    }
+}
+
+void afVolmetricDrillingPlugin::refreshVrHudText()
+{
+    if (!m_vrHudLabel){
+        return;
+    }
+
+    string user = m_sessionUser.empty() ? "(none)" : m_sessionUser;
+    string anatomy = m_sessionAnatomy.empty() ? "(unknown)" : m_sessionAnatomy;
+    string laterality = m_anatomyLaterality.empty() ? "unknown" : m_anatomyLaterality;
+    string drill = "unknown";
+    if (m_drillManager.m_activeDrill){
+        drill = m_drillManager.m_activeDrill->m_name;
+    }
+    else if (m_drillManager.m_sizeLabel){
+        drill = m_drillManager.m_sizeLabel->getText();
+    }
+
+    string status = m_simPaused ? "*** FIVRS Session Paused ***\n\n" : "*** FIVRS Session Menu ***\n\n";
+
+    string session =
+        "Current Session Settings\n"
+        "  User: " + user + "\n"
+        "  Anatomy: " + anatomy + "\n"
+        "  Laterality: " + laterality + "\n"
+        "  Drill in use: " + drill + "\n";
+
+    string keyboard =
+        "\nKeyboard Controls\n"
+        "  Ctrl+P: Pause / resume (this menu)\n"
+        "  Fn+F1 / Fn+F2: Rough LEFT / RIGHT view\n"
+        "  Fn+F3 / Fn+F4: Load LEFT / RIGHT saved view\n"
+        "  Ctrl+Fn+F3 / Ctrl+Fn+F4: Save LEFT / RIGHT view\n"
+        "  Shift+Up: Dolly in\n"
+        "  Shift+Down: Dolly out\n"
+        "  F9: Reposition drill into view (outside volume; not a stroke)\n"
+        "  Shift+left-click: Reposition drill into view (outside volume; not a stroke)\n";
+
+    string haptic =
+        "\nHaptic Device Controls\n"
+        "  Button 1 (hold): Camera clutch\n"
+        "  Button 2 (hold): Device clutch\n"
+        "  Dbl-click button 1: Pause / resume (this menu)\n"
+        "  Dbl-tap button 2: Jump to side-specific ideal view\n"
+        "  Shift + button 2: Reposition drill into view (outside volume; not a stroke)\n"
+        "  Ctrl + button 2: Dolly in\n"
+        "  Ctrl + button 1: Dolly out\n";
+
+    string text = status + session + keyboard + haptic;
+    m_vrHudLabel->setText(text);
+    m_panelManager.setText(m_vrHudLabel, text);
+}
+
+void afVolmetricDrillingPlugin::setVrHudVisible(bool visible)
+{
+    m_vrHudVisible = visible;
+    m_simPaused = visible;
+
+    // Freeze AMBF Sim Time via pausePhysics. Wall Time keeps ticking during the
+    // pause for the HUD, but on resume we rewind wall by the pause duration so
+    // computeStepSize() does not catch Sim Time up through the paused interval
+    // (which would put pause time back into simulated task time).
+    if (m_worldPtr){
+        if (m_simPaused){
+            m_wallTimeAtPause = m_worldPtr->getWallTime();
+            m_worldPtr->pausePhysics(true);
+        }
+        else{
+            m_worldPtr->pausePhysics(false);
+            if (m_wallTimeAtPause >= 0.0){
+                double now = m_worldPtr->getWallTime();
+                double pauseDur = now - m_wallTimeAtPause;
+                if (pauseDur > 0.0){
+                    m_worldPtr->m_wallClock.stop();
+                    m_worldPtr->m_wallClock.reset(now - pauseDur);
+                    m_worldPtr->m_wallClock.start(false);
+                }
+                m_wallTimeAtPause = -1.0;
+            }
+        }
+    }
+
+    ensurePauseMenuLabel();
+    if (!m_vrHudLabel){
+        cerr << "INFO! Simulator " << (m_simPaused ? "PAUSED" : "RESUMED")
+             << " (pause menu label unavailable)" << endl;
+        return;
+    }
+
+    if (visible){
+        refreshVrHudText();
+    }
+
+    // Show on desktop AMBF window and VR headset when available.
+    if (m_mainCamera){
+        m_panelManager.setVisibleForCamera(m_vrHudLabel, m_mainCamera, visible);
+    }
+    if (m_stereoCamera){
+        m_panelManager.setVisibleForCamera(m_vrHudLabel, m_stereoCamera, visible);
+        // Keep individual stereo corner copies hidden; the combined panel is the menu.
+        m_panelManager.setVisibleForCamera(m_drillManager.m_sizeLabel, m_stereoCamera, false);
+        m_panelManager.setVisibleForCamera(m_drillManager.m_controlModeLabel, m_stereoCamera, false);
+        m_panelManager.setVisibleForCamera(m_volumeSmoothingLabel, m_stereoCamera, false);
+        m_panelManager.setVisibleForCamera(m_cameraPresetLabel, m_stereoCamera, false);
+    }
+
+    cerr << "INFO! Simulator " << (m_simPaused ? "PAUSED" : "RESUMED")
+         << " sim=" << (m_worldPtr ? m_worldPtr->getSimulationTime() : -1.0)
+         << " | Pause menu " << (visible ? "ON" : "OFF")
+         << " (Ctrl+P or dbl-click stylus button 1)" << endl;
+}
+
+void afVolmetricDrillingPlugin::saveCurrentAsTranstemporal(bool left)
+{
+    if (!m_mainCamera){
+        return;
+    }
+    cTransform T_home_inv = m_originalCameraTransform;
+    T_home_inv.invert();
+    cTransform T_rel = T_home_inv * m_mainCamera->getLocalTransform();
+    string side = left ? "LEFT" : "RIGHT";
+    if (left){
+        m_leftViewFromHome = T_rel;
+        m_leftViewSaved = true;
+    }
+    else{
+        m_rightViewFromHome = T_rel;
+        m_rightViewSaved = true;
+    }
+    m_customViewActive = true;
+    m_activeCameraRollDeg = 0.0;
+    saveTranstemporalViews();
+    cVector3d p = m_mainCamera->getLocalPos();
+    showNotice("Saved surgical " + side + " view\n" + transtemporalViewsPath()
+               + "\npos (" + to_string(p.x()) + ", " + to_string(p.y()) + ", " + to_string(p.z()) + ")");
+}
+
+void afVolmetricDrillingPlugin::applyTranstemporalView(bool left)
+{
+    bool saved = left ? m_leftViewSaved : m_rightViewSaved;
+    if (saved){
+        cTransform T_rel = left ? m_leftViewFromHome : m_rightViewFromHome;
+        m_mainCamera->setLocalTransform(m_originalCameraTransform * T_rel);
+        m_customViewActive = true;
+        m_activeCameraRollDeg = 0.0;
+        showNotice(string("Applied saved ") + (left ? "LEFT" : "RIGHT") + " surgical view");
+        return;
+    }
+    showNotice(string("No saved ") + (left ? "LEFT" : "RIGHT")
+               + " view yet.\nUse F1/F2 for a rough view, then Ctrl+Fn+"
+               + string(left ? "F3" : "F4") + " to save.");
+}
+
+string afVolmetricDrillingPlugin::findAnatomyAdfPathFromArgs(int argc, char** argv) const
+{
+    for (int i = 0; i < argc - 1; i++){
+        string arg = argv[i] ? argv[i] : "";
+        if (arg == "-a" || arg == "--adf" || arg == "--anatomy"){
+            return argv[i + 1] ? string(argv[i + 1]) : string();
+        }
+        // Combined form: -a/path/to.yaml is uncommon; skip.
+    }
+    return string();
+}
+
+string afVolmetricDrillingPlugin::readLateralityFromAdf(const string& adfPath) const
+{
+    if (adfPath.empty()){
+        return string();
+    }
+    ifstream in(adfPath);
+    if (!in.is_open()){
+        cerr << "WARNING! Could not open anatomy ADF for laterality: " << adfPath << endl;
+        return string();
+    }
+    string line;
+    while (getline(in, line)){
+        size_t first = line.find_first_not_of(" \t");
+        if (first == string::npos || line[first] == '#'){
+            continue;
+        }
+        // Match: laterality: left|right
+        const string key = "laterality:";
+        size_t pos = line.find(key);
+        if (pos == string::npos){
+            continue;
+        }
+        string value = line.substr(pos + key.size());
+        size_t v0 = value.find_first_not_of(" \t");
+        if (v0 == string::npos){
+            continue;
+        }
+        size_t v1 = value.find_first_of(" \t#\r", v0);
+        string lat = value.substr(v0, v1 == string::npos ? string::npos : v1 - v0);
+        for (char& c : lat){
+            c = static_cast<char>(::tolower(c));
+        }
+        if (lat == "left" || lat == "right"){
+            return lat;
+        }
+    }
+    return string();
+}
+
+void afVolmetricDrillingPlugin::applyLateralityStartupView()
+{
+    if (m_anatomyLaterality != "left" && m_anatomyLaterality != "right"){
+        return;
+    }
+    const bool left = (m_anatomyLaterality == "left");
+    const bool saved = left ? m_leftViewSaved : m_rightViewSaved;
+    if (saved){
+        cTransform T_rel = left ? m_leftViewFromHome : m_rightViewFromHome;
+        m_mainCamera->setLocalTransform(m_originalCameraTransform * T_rel);
+        m_customViewActive = true;
+        m_activeCameraRollDeg = 0.0;
+        showNotice(string("Loaded ") + (left ? "LEFT" : "RIGHT")
+                   + " saved view (laterality=" + m_anatomyLaterality + ")");
+        return;
+    }
+    // Rough transtemporal presets (same as Fn+F1 / Fn+F2).
+    setCameraRoll(left ? 45.0 : 315.0);
+    showNotice(string("Applied rough ") + (left ? "LEFT" : "RIGHT")
+               + " view (no saved view; laterality=" + m_anatomyLaterality + ")");
+}
+
+void afVolmetricDrillingPlugin::mousePosUpdate(GLFWwindow *a_window, double x_pos, double y_pos)
+{
+    if (!m_mainCamera || !m_customViewActive){
+        return;
+    }
+
+    // Middle-mouse: AMBF arcball forces world-Z up; restore the current view's up.
+    if (m_arcballMouseDown){
+        m_mainCamera->setView(m_mainCamera->getLocalPos(),
+                              m_mainCamera->getTargetPosLocal(),
+                              m_preservedUp);
+        return;
+    }
+
+    // Right-mouse: undo FPS snap; do not remap to a new action.
+    if (m_rightMouseDown){
+        m_mainCamera->setLocalRot(m_rightDragRot);
+    }
+}
+
+void afVolmetricDrillingPlugin::dollyCamera(double distanceTowardVolume)
+{
+    if (!m_mainCamera){
+        return;
+    }
+
+    cVector3d pos = m_mainCamera->getLocalPos();
+    cVector3d axis = m_volumeLookAt - pos;
+    double dist = axis.length();
+    if (dist < 1e-6){
+        return;
+    }
+    axis /= dist;
+
+    const double minDist = 0.5;
+    const double maxDist = 25.0;
+    double newDist = cClamp(dist - distanceTowardVolume, minDist, maxDist);
+    cVector3d newPos = m_volumeLookAt - axis * newDist;
+
+    m_mainCamera->setView(newPos, m_volumeLookAt, m_mainCamera->getUpVector());
 }
 
 void afVolmetricDrillingPlugin::initializeLabels()
@@ -524,11 +1227,67 @@ void afVolmetricDrillingPlugin::initializeLabels()
     m_volumeSmoothingLabel->setText("[ALT+S] Volume Smoothing: DISABLED");
 
     m_panelManager.addPanel(m_volumeSmoothingLabel, 20, 10, PanelReferenceOrigin::LOWER_LEFT, PanelReferenceType::PIXEL);
+
+    m_cameraPresetLabel = new cLabel(font);
+    m_cameraPresetLabel->m_fontColor.setBlack();
+    m_cameraPresetLabel->setFontScale(.45);
+    m_cameraPresetLabel->setColor(cColorf(1, 1, 1));
+    m_cameraPresetLabel->setTransparencyLevel(0.8);
+    m_cameraPresetLabel->setCornerRadius(8, 8, 8, 8);
+    m_cameraPresetLabel->setShowPanel(true);
+    m_cameraPresetLabel->setText(
+        "Ctrl+P: Pause menu\n"
+        "Fn+F1: Rough LEFT view\n"
+        "Fn+F2: Rough RIGHT view\n"
+        "Fn+F3: Load LEFT saved view\n"
+        "Fn+F4: Load RIGHT saved view\n"
+        "Ctrl+Fn+F3: Save LEFT view\n"
+        "Ctrl+Fn+F4: Save RIGHT view\n"
+        "Shift+Up / Ctrl+stylus btn2: Dolly in\n"
+        "Shift+Down / Ctrl+stylus btn1: Dolly out\n"
+        "Dbl-click stylus button 1: Pause menu\n"
+        "Dbl-tap stylus button 2: Ideal laterality view\n"
+        "Shift+btn2 / F9 / Shift+LMB: Reposition drill in view");
+    m_panelManager.addPanel(m_cameraPresetLabel, 0.985, 0.03, PanelReferenceOrigin::LOWER_RIGHT, PanelReferenceType::NORMALIZED);
+
+    m_noticeLabel = new cLabel(font);
+    m_noticeLabel->m_fontColor.setGreen();
+    m_noticeLabel->setFontScale(0.55);
+    m_noticeLabel->setColor(cColorf(0.85, 1.0, 0.7));
+    m_noticeLabel->setTransparencyLevel(0.9);
+    m_noticeLabel->setCornerRadius(8, 8, 8, 8);
+    m_noticeLabel->setShowPanel(true);
+    m_noticeLabel->setText("");
+    m_panelManager.addPanel(m_noticeLabel, 0.985, 0.97, PanelReferenceOrigin::UPPER_RIGHT, PanelReferenceType::NORMALIZED);
+    m_panelManager.setVisible(m_noticeLabel, false);
 }
 
 
 void afVolmetricDrillingPlugin::keyboardUpdate(GLFWwindow *a_window, int a_key, int a_scancode, int a_action, int a_mods) {
-    if (a_mods == GLFW_MOD_CONTROL){
+    const bool ctrl = (a_mods & GLFW_MOD_CONTROL) != 0;
+    const bool shift = (a_mods & GLFW_MOD_SHIFT) != 0;
+    const bool alt = (a_mods & GLFW_MOD_ALT) != 0;
+
+    if (a_action == GLFW_PRESS && a_key == GLFW_KEY_F9 && !ctrl && !alt){
+        requestDrillReposition();
+        return;
+    }
+
+    if (ctrl && !alt){
+        // Fn is hardware-only; Ctrl+Fn+F3/F4 arrives as Ctrl+F3/F4.
+        if (a_action == GLFW_PRESS && a_key == GLFW_KEY_F3){
+            saveCurrentAsTranstemporal(true);
+            return;
+        }
+        else if (a_action == GLFW_PRESS && a_key == GLFW_KEY_F4){
+            saveCurrentAsTranstemporal(false);
+            return;
+        }
+        else if (a_action == GLFW_PRESS && a_key == GLFW_KEY_P){
+            // Ctrl+P: pause / session menu on desktop + VR.
+            setVrHudVisible(!m_vrHudVisible);
+            return;
+        }
 
         double rate = m_drillManager.m_drillRate;
         // controls linear motion of tool
@@ -685,13 +1444,34 @@ void afVolmetricDrillingPlugin::keyboardUpdate(GLFWwindow *a_window, int a_key, 
             cerr << "INFO! REMOVAL THRESHOLD " << val << endl;
         }
 
+        else if (a_key == GLFW_KEY_V){
+            m_activeCameraRollDeg = 0.0;
+            m_customViewActive = false;
+            cerr << "INFO! CAMERA ROLL CLEARED" << endl;
+        }
+
         // Reset the drill pose
         if (a_key == GLFW_KEY_R){
             cerr << "INFO! RESETTING THE DRILL" << endl;
             m_drillManager.reset();
         }
     }
-    else if(a_mods == GLFW_MOD_ALT){
+    else if (shift && !ctrl && !alt){
+        if (a_action == GLFW_PRESS && a_key == GLFW_KEY_F3){
+            saveCurrentAsTranstemporal(true);
+        }
+        else if (a_action == GLFW_PRESS && a_key == GLFW_KEY_F4){
+            saveCurrentAsTranstemporal(false);
+        }
+        // Dolly along the camera-to-volume axis (does not change FOV)
+        else if (a_key == GLFW_KEY_UP){
+            dollyCamera(0.15);
+        }
+        else if (a_key == GLFW_KEY_DOWN){
+            dollyCamera(-0.15);
+        }
+    }
+    else if (alt && !ctrl){
         // Toggle Volume Smoothing
         if (a_key == GLFW_KEY_S){
             m_enableVolumeSmoothing = !m_enableVolumeSmoothing;
@@ -729,8 +1509,22 @@ void afVolmetricDrillingPlugin::keyboardUpdate(GLFWwindow *a_window, int a_key, 
     }
     else{
 
+        // Roll main_camera about the camera-to-volume axis (volume stays fixed)
+        if (a_action == GLFW_PRESS && a_key == GLFW_KEY_F1) {
+            setCameraRoll(45);
+        }
+        else if (a_action == GLFW_PRESS && a_key == GLFW_KEY_F2) {
+            setCameraRoll(315);
+        }
+        else if (a_action == GLFW_PRESS && a_key == GLFW_KEY_F3) {
+            applyTranstemporalView(true);
+        }
+        else if (a_action == GLFW_PRESS && a_key == GLFW_KEY_F4) {
+            applyTranstemporalView(false);
+        }
+
         // option - reduce size along X axis
-        if (a_key == GLFW_KEY_4) {
+        else if (a_key == GLFW_KEY_4) {
             sliceVolume(0, -0.005);
         }
 
@@ -942,15 +1736,37 @@ void afVolmetricDrillingPlugin::keyboardUpdate(GLFWwindow *a_window, int a_key, 
 
 
 void afVolmetricDrillingPlugin::mouseBtnsUpdate(GLFWwindow *a_window, int a_button, int a_action, int a_modes){
-
+    if (a_button == GLFW_MOUSE_BUTTON_LEFT && a_action == GLFW_PRESS){
+        const bool shift = ((a_modes & GLFW_MOD_SHIFT) != 0) || isShiftHeld();
+        if (shift){
+            requestDrillReposition();
+            return;
+        }
+    }
+    if (a_button == GLFW_MOUSE_BUTTON_MIDDLE){
+        m_arcballMouseDown = (a_action == GLFW_PRESS);
+        if (m_arcballMouseDown && m_mainCamera){
+            m_preservedUp = m_mainCamera->getUpVector();
+        }
+    }
+    else if (a_button == GLFW_MOUSE_BUTTON_RIGHT){
+        m_rightMouseDown = (a_action == GLFW_PRESS);
+        if (m_rightMouseDown && m_mainCamera){
+            m_rightDragRot = m_mainCamera->getLocalRot();
+        }
+    }
 }
 
-void afVolmetricDrillingPlugin::mouseScrollUpdate(GLFWwindow *a_window, double x_pos, double y_pos){
-
+void afVolmetricDrillingPlugin::mouseScrollUpdate(GLFWwindow *a_window, double x_pos, double y_pos)
+{
 }
 
 void afVolmetricDrillingPlugin::reset(){
     cerr << "INFO! PLUGIN RESET CALLED" << endl;
+    m_activeCameraRollDeg = 0.0;
+    m_customViewActive = false;
+    m_arcballMouseDown = false;
+    m_rightMouseDown = false;
     m_drillManager.reset();
 }
 

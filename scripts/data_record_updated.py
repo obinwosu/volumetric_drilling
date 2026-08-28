@@ -41,9 +41,14 @@ root/
     │   ├── burr_change/
     │   │   ├── burr_size
     │   │   └── time_stamp
-    │   └── drill_force_feedback/
-    │       ├── wrench
-    │       └── time_stamp
+    │   ├── drill_force_feedback/
+    │   │   ├── wrench
+    │   │   └── time_stamp
+    │   └── drill_repositions/
+    │       ├── time_stamp
+    │       ├── pose_from
+    │       ├── pose_to
+    │       └── README
     └── continuous_data/
         └── high_frequency_poses/
             ├── <object_name>_pose/ (e.g., mastoidectomy_drill_pose)
@@ -88,7 +93,7 @@ from sensor_msgs.msg import Image, PointCloud2 # from https://github.com/ros/com
 from geometry_msgs.msg import WrenchStamped # from https://github.com/ros/common_msgs
 
 try:
-    from volumetric_drilling_msgs.msg import Voxels, DrillSize, VolumeInfo
+    from volumetric_drilling_msgs.msg import Voxels, DrillSize, VolumeInfo, DrillReposition
 except ImportError:
     print(
         "\nvolumetric_drilling_msgs.msg: cannot open shared message file. "
@@ -579,6 +584,19 @@ def write_to_hdf5():
             create_and_store_dataset(burr_group, key, value)
             burr_change[key] = []  # Reset to free memory
 
+    # Create drill_repositions group and save data
+    if drill_repositions and any(len(v) > 0 for v in drill_repositions.values()):
+        repo_group = physics_intermittent.create_group("drill_repositions")
+        for key, value in drill_repositions.items():
+            create_and_store_dataset(repo_group, key, value)
+            drill_repositions[key] = []
+        repo_group.create_dataset(
+            "README",
+            data="drill_repositions marks plugin-initiated camera-relative drill snaps. "
+                 "Exclude the pose jump at time_stamp from stroke / kinematic path metrics. "
+                 "pose_from and pose_to are [x, y, z, qx, qy, qz, qw].",
+        )
+
     # Create drill_force_feedback group and save data
     if drill_force_feedback and any(len(v) > 0 for v in drill_force_feedback.values()):
         drill_force_data_lock.acquire()
@@ -694,6 +712,25 @@ def burr_change_callback(burr_change_msg):
     burr_change["burr_size"].append(burr_change_msg.size.data)
 
 
+def pose_xyzquat(pose, scale_m):
+    return [
+        pose.position.x * scale_m,
+        pose.position.y * scale_m,
+        pose.position.z * scale_m,
+        pose.orientation.x,
+        pose.orientation.y,
+        pose.orientation.z,
+        pose.orientation.w,
+    ]
+
+
+def drill_reposition_callback(repo_msg):
+    global drill_repositions
+    drill_repositions["time_stamp"].append(repo_msg.header.stamp.to_sec())
+    drill_repositions["pose_from"].append(pose_xyzquat(repo_msg.pose_from, scale))
+    drill_repositions["pose_to"].append(pose_xyzquat(repo_msg.pose_to, scale))
+
+
 def volume_prop_callback(volume_prop_msg):
     global voxel_volume
     dimensions = volume_prop_msg.dimensions
@@ -783,6 +820,16 @@ def setup_subscriber(args):
         else:
             log.log(logging.CRITICAL, "CRITICAL! Failed to subscribe to " + args.burr_change_topic)
             exit()
+
+    if args.drill_reposition_topic != "None":
+        if args.drill_reposition_topic in active_topics:
+            rospy.Subscriber(args.drill_reposition_topic, DrillReposition, drill_reposition_callback)
+            drill_repositions["time_stamp"] = []
+            drill_repositions["pose_from"] = []
+            drill_repositions["pose_to"] = []
+        else:
+            log.log(logging.WARNING, "WARNING! Failed to subscribe to " + args.drill_reposition_topic
+                    + " (rebuild plugin if this is unexpected)")
 
     if args.volume_prop_topic != "None":
         if args.volume_prop_topic in active_topics:
@@ -918,6 +965,7 @@ if __name__ == "__main__":
     parser.add_argument("--rm_vox_topic", default=ambf_prefix + "/plugin/volumetric_drilling/voxels_removed", type=str,)
     parser.add_argument("--burr_change_topic", default=ambf_prefix + "/plugin/volumetric_drilling/drill_size", type=str,)
     parser.add_argument("--volume_prop_topic", default=ambf_prefix + "/plugin/volumetric_drilling/volume_info", type=str,)
+    parser.add_argument("--drill_reposition_topic", default=ambf_prefix + "/plugin/volumetric_drilling/drill_reposition", type=str,)
 
     # CHANGED: This now includes multiple objects such as drill, main_camera, and potentially an anatomy object
     parser.add_argument("--objects", default=["mastoidectomy_drill", "main_camera", "anatomy_object_name"], type=str, nargs="+")
@@ -975,6 +1023,7 @@ if __name__ == "__main__":
     collisions = OrderedDict()
     burr_change = OrderedDict()
     drill_force_feedback = OrderedDict()
+    drill_repositions = OrderedDict()
     voxel_volume = 0
 
     # Initialize high-frequency pose data

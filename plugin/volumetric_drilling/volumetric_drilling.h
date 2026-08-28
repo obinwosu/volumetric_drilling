@@ -60,7 +60,7 @@ public:
     virtual int init(int argc, char** argv, const afWorldPtr a_afWorld) override;
     virtual void keyboardUpdate(GLFWwindow* a_window, int a_key, int a_scancode, int a_action, int a_mods) override;
     virtual void mouseBtnsUpdate(GLFWwindow* a_window, int a_button, int a_action, int a_modes) override;
-    virtual void mousePosUpdate(GLFWwindow* a_window, double x_pos, double y_pos) override {}
+    virtual void mousePosUpdate(GLFWwindow* a_window, double x_pos, double y_pos) override;
     virtual void mouseScrollUpdate(GLFWwindow* a_window, double x_pos, double y_pos) override;
     virtual void graphicsUpdate() override;
     virtual void physicsUpdate(double dt) override;
@@ -77,6 +77,35 @@ protected:
     void initializeLabels();
 
     afCameraPtr findAndAppendCamera(string cam_name);
+
+    // Roll main_camera about the camera-to-volume axis. Volume pose is unchanged.
+    void setCameraRoll(double clockwiseDeg);
+    void applyCameraRoll(double clockwiseDeg);
+
+    // Move main_camera along the view axis. Positive = dolly in toward the volume.
+    void dollyCamera(double distanceTowardVolume);
+
+    string transtemporalViewsPath();
+    void loadTranstemporalViews();
+    void saveTranstemporalViews();
+    void saveCurrentAsTranstemporal(bool left);
+    void applyTranstemporalView(bool left);
+    // Apply saved or rough transtemporal view for anatomy laterality on startup.
+    void applyLateralityStartupView();
+    string findAnatomyAdfPathFromArgs(int argc, char** argv) const;
+    string readLateralityFromAdf(const string& adfPath) const;
+    void showNotice(const string& text, double durationSec = 4.0);
+    // Desktop + VR pause / session menu (Ctrl+P or dbl-click stylus btn 1).
+    void applyStereoCenteredHud();
+    void ensurePauseMenuLabel();
+    void setVrHudVisible(bool visible);
+    void refreshVrHudText();
+    // True if Ctrl is held system-wide (works even when study_gui / VR has focus).
+    bool isCtrlHeld() const;
+    // True if Shift is held system-wide (works even when study_gui / VR has focus).
+    bool isShiftHeld() const;
+
+    void requestDrillReposition();
 
 private:
 
@@ -145,7 +174,33 @@ private:
     bool m_isCountdownActive; // For pulling back on the camera during recalibration
     double m_countdownTimer;
     cTransform m_originalCameraTransform;
+    cVector3d m_volumeLookAt;
+    cVector3d m_cameraHomeUp;
+    double m_activeCameraRollDeg = 0.0;
+    bool m_customViewActive = false;
+    bool m_arcballMouseDown = false;
+    bool m_rightMouseDown = false;
+    cMatrix3d m_rightDragRot;
+    cVector3d m_preservedUp;
+    cTransform m_leftViewFromHome;
+    cTransform m_rightViewFromHome;
+    bool m_leftViewSaved = false;
+    bool m_rightViewSaved = false;
+    string m_anatomyLaterality; // "left", "right", or empty
+    string m_sessionUser;       // from study GUI --session_user
+    string m_sessionAnatomy;    // from study GUI --session_anatomy
+    cLabel* m_cameraPresetLabel;
     cLabel* m_calibrationWarningLabel;
+    cLabel* m_noticeLabel;
+    cLabel* m_vrHudLabel = nullptr;
+    double m_noticeTimer = 0.0;
+    bool m_vrHudVisible = false;
+    bool m_simPaused = false;
+    double m_wallTimeAtPause = -1.0;
+    bool m_btn1Prev = false;
+    double m_btn1LastClickTime = -1.0;
+    bool m_btn2Prev = false;
+    double m_btn2LastClickTime = -1.0;
 };
 
 

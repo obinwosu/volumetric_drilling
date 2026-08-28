@@ -48,6 +48,7 @@
 #include <volumetric_drilling_msgs/Voxels.h>
 #include <volumetric_drilling_msgs/DrillSize.h>
 #include <volumetric_drilling_msgs/VolumeInfo.h>
+#include <volumetric_drilling_msgs/DrillReposition.h>
 #include <geometry_msgs/WrenchStamped.h>
 #include <std_msgs/ColorRGBA.h>
 
@@ -75,16 +76,20 @@ public:
 
     void publishForceFeedback(cVector3d& force, cVector3d& moment, double time);
 
+    void publishDrillReposition(const cTransform& poseFrom, const cTransform& poseTo, double time);
+
 private:
     ros::Publisher m_voxelsRemovalPub;
     ros::Publisher m_drillSizePub;
     ros::Publisher m_volumeInfoPub;
     ros::Publisher m_forcefeedbackPub;
+    ros::Publisher m_drillRepositionPub;
 
     volumetric_drilling_msgs::Voxels m_voxel_msg;
     volumetric_drilling_msgs::DrillSize m_drill_size_msg;
     volumetric_drilling_msgs::VolumeInfo m_volume_info_msg;
     geometry_msgs::WrenchStamped m_force_feedback_msg;
+    volumetric_drilling_msgs::DrillReposition m_drill_reposition_msg;
 
 };
 

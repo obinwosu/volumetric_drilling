@@ -1,0 +1,1724 @@
+[33mcommit f848311fdcb7a1194c1bd7483d5f4f7f6adeece6[m[33m ([m[1;36mHEAD -> [m[1;32mcamera_navigation[m[33m, [m[1;31mupstream/pupil_cal[m[33m)[m
+Merge: 920cfb6 372e56e
+Author: amunawa2@jh.edu <adnan.munawar@live.com>
+Date:   Fri Mar 6 11:57:56 2026 -0500
+
+    Fixing
+
+[33mcommit 920cfb6d2d8282a780da14bbb03559fff9595702[m
+Author: amunawa2@jh.edu <adnan.munawar@live.com>
+Date:   Fri Mar 6 11:55:32 2026 -0500
+
+    For measuring drill bit size
+
+[33mcommit 372e56e6461ff268fd2afec6c3ad22666f79b749[m
+Author: bongo-catz <jonathanwang89@gmail.com>
+Date:   Sat Nov 15 12:44:16 2025 -0500
+
+    Added orthogonal viewing of gaze markers, manually togging Gaze Marker w/ Ctrl + M
+
+[33mcommit 789e208e838e5345cf6141ae359d980f807ab851[m
+Author: bongo-catz <jonathanwang89@gmail.com>
+Date:   Sat Nov 15 12:43:25 2025 -0500
+
+    Updated drill diameter / radius sizing
+
+[33mcommit 29f0fa66c0b2a68213fced5367a231572b8e3501[m
+Author: bongo-catz <jonathanwang89@gmail.com>
+Date:   Thu Nov 13 16:20:09 2025 -0500
+
+    Improvements to data recording, skip synchroniztaion if only one topic
+
+[33mcommit 8df99ae1fb3017d120655a94ba0f645573a49444[m
+Author: bongo-catz <jonathanwang89@gmail.com>
+Date:   Wed Nov 12 21:38:35 2025 -0500
+
+    Attempted optimization for DVR rendering
+
+[33mcommit a5f07d71fb759ef6667ef83aa287722b8b68b753[m
+Author: bongo-catz <jonathanwang89@gmail.com>
+Date:   Fri Oct 31 11:53:47 2025 -0400
+
+    SpaceNav
+
+[33mcommit 66cc096c432650e145d939ba4a05f2546820652d[m
+Author: bongo-catz <jonathanwang89@gmail.com>
+Date:   Mon Oct 20 23:19:06 2025 -0400
+
+    Fixing minor logic errors in GUI startup
+
+[33mcommit 646765dbc363bd779f64ca924dbefaec7ffe1dac[m
+Author: bongo-catz <jonathanwang89@gmail.com>
+Date:   Mon Oct 20 14:39:22 2025 -0400
+
+    updated for getting ready for user study
+
+[33mcommit 096c72248b97a6f93616972f54ee9d3a1a1a4b58[m
+Author: bongo-catz <jonathanwang89@gmail.com>
+Date:   Tue Oct 7 15:22:44 2025 -0400
+
+    Added in functionality for ikkegol FootPedal
+
+[33mcommit 310ff3f7d5bde7fb6b6367de5a5717c916b0d5ab[m
+Author: amunawa2@jh.edu <adnan.munawar@live.com>
+Date:   Tue Sep 23 10:54:17 2025 -0400
+
+    Getting ready to port over to new PC
+
+[33mcommit bffa64ff3b33002fe13c343281c3cf6493db7300[m
+Author: amunawa2@jh.edu <adnan.munawar@live.com>
+Date:   Thu Jan 16 12:04:37 2025 -0500
+
+    Linked cnpy library for writing to npy files
+
+[33mcommit b5bd754aa1f6d0ce14b33c5696142cb2b507d4c4[m
+Author: amunawa2@jh.edu <adnan.munawar@live.com>
+Date:   Thu Jan 16 12:03:53 2025 -0500
+
+    Added the timestamps recording ability
+
+[33mcommit 9b08b8628d52b2645db9adb20326d30e8377aa85[m
+Author: amunawa2@jh.edu <adnan.munawar@live.com>
+Date:   Tue Dec 10 14:05:17 2024 -0500
+
+    Reapply "Updated MakeList to include video_recording of simulator"
+    
+    This reverts commit 9165d7277a3f944e9b431f1fb790cfa08d151829.
+
+[33mcommit 533f431005060a4af9a7df0578987e26fbfdd70d[m
+Author: amunawa2@jh.edu <adnan.munawar@live.com>
+Date:   Tue Dec 10 14:05:12 2024 -0500
+
+    Reapply "Updated gui setup to video record simulator, along with new directory Simulator_Recordings to store recording path"
+    
+    This reverts commit 3f6275ff862d249b6a546cd6975b964da0dff5e5.
+
+[33mcommit c4d3b5c63e343e6e3f9c56e098f9dc3a93bc9df3[m
+Author: amunawa2@jh.edu <adnan.munawar@live.com>
+Date:   Tue Dec 10 14:04:42 2024 -0500
+
+    Reapply "For video recording of the world simulator"
+    
+    This reverts commit b3c2e134c7c4a3ec03b0c442ee7b05f643026e7f.
+
+[33mcommit 48910611b8ed16e795aed5af6a7d16692b9b5309[m
+Author: amunawa2@jh.edu <adnan.munawar@live.com>
+Date:   Tue Dec 10 14:04:26 2024 -0500
+
+    Reapply "Included ability to record AMBF simulator"
+    
+    This reverts commit 59e43c9e5f96d716b4277a02be0264581c78bf17.
+
+[33mcommit 59e43c9e5f96d716b4277a02be0264581c78bf17[m
+Author: amunawa2@jh.edu <adnan.munawar@live.com>
+Date:   Mon Dec 9 22:34:55 2024 -0500
+
+    Revert "Included ability to record AMBF simulator"
+    
+    This reverts commit d7b242c1d502d5c2028a7d12a9e3652cc898ae55.
+
+[33mcommit b3c2e134c7c4a3ec03b0c442ee7b05f643026e7f[m
+Author: amunawa2@jh.edu <adnan.munawar@live.com>
+Date:   Mon Dec 9 22:16:15 2024 -0500
+
+    Revert "For video recording of the world simulator"
+    
+    This reverts commit 18edc951982501d036a1e749c0c55aa9ca79e6c9.
+
+[33mcommit 3f6275ff862d249b6a546cd6975b964da0dff5e5[m
+Author: amunawa2@jh.edu <adnan.munawar@live.com>
+Date:   Mon Dec 9 22:16:12 2024 -0500
+
+    Revert "Updated gui setup to video record simulator, along with new directory Simulator_Recordings to store recording path"
+    
+    This reverts commit a489e1b4294bbc3ce15bb99a67fedd584481af67.
+
+[33mcommit 9165d7277a3f944e9b431f1fb790cfa08d151829[m
+Author: amunawa2@jh.edu <adnan.munawar@live.com>
+Date:   Mon Dec 9 22:16:07 2024 -0500
+
+    Revert "Updated MakeList to include video_recording of simulator"
+    
+    This reverts commit 54301894f3642fb5b070e60a24019c4bc332bcbf.
+
+[33mcommit 54301894f3642fb5b070e60a24019c4bc332bcbf[m
+Author: amunawa2@jh.edu <adnan.munawar@live.com>
+Date:   Sun Dec 8 21:04:03 2024 -0500
+
+    Updated MakeList to include video_recording of simulator
+
+[33mcommit a489e1b4294bbc3ce15bb99a67fedd584481af67[m
+Author: amunawa2@jh.edu <adnan.munawar@live.com>
+Date:   Sun Dec 8 21:03:35 2024 -0500
+
+    Updated gui setup to video record simulator, along with new directory Simulator_Recordings to store recording path
+
+[33mcommit 18edc951982501d036a1e749c0c55aa9ca79e6c9[m
+Author: amunawa2@jh.edu <adnan.munawar@live.com>
+Date:   Sun Dec 8 21:01:56 2024 -0500
+
+    For video recording of the world simulator
+
+[33mcommit d7b242c1d502d5c2028a7d12a9e3652cc898ae55[m
+Author: amunawa2@jh.edu <adnan.munawar@live.com>
+Date:   Wed Nov 27 03:48:36 2024 -0500
+
+    Included ability to record AMBF simulator
+
+[33mcommit 64500760686d2eac0e3c50e2f260b2e2306bccad[m
+Author: amunawa2@jh.edu <adnan.munawar@live.com>
+Date:   Thu Feb 29 17:43:07 2024 -0500
+
+    grid cal modified to come in at corners given rounded fov
+
+[33mcommit 3f9f66804670c95e2a4226638f9066f5673435e1[m
+Merge: 672149c 851ce2e
+Author: amunawa2@jh.edu <adnan.munawar@live.com>
+Date:   Thu Feb 29 16:25:22 2024 -0500
+
+    Merge branch 'pupil_cal' of https://github.com/nnagururu/volumetric_drilling_VRE into pupil_cal
+
+[33mcommit 851ce2e974fa87f0d8e7c74eaa404c2a98f47860[m
+Merge: ded5730 33f785f
+Author: nimesh <nnagururu@gmail.com>
+Date:   Thu Feb 29 15:57:58 2024 -0500
+
+    Merge branch 'pupil_cal' of https://github.com/nnagururu/volumetric_drilling_VRE into pupil_cal
+
+[33mcommit ded57304bd66284153053a20fb6f6416ed8e22d0[m
+Author: nimesh <nnagururu@gmail.com>
+Date:   Wed Feb 28 14:13:15 2024 -0500
+
+    Changing gaze calibration to grid vs circle
+
+[33mcommit 672149c0538f50504f4b077e66a70a38d7218d13[m
+Author: amunawa2@jh.edu <adnan.munawar@live.com>
+Date:   Mon Feb 26 19:35:35 2024 -0500
+
+    creighton office pupil cal
+
+[33mcommit 33f785f72f3c4a32283ce9118d31de9940229146[m
+Author: amunawa2@jh.edu <adnan.munawar@live.com>
+Date:   Mon Feb 19 12:45:52 2024 -0500
+
+    updating mass and position of calibration marker
+
+[33mcommit b0dd575aed7eed00a21e6feb1d1fc94be29010d7[m
+Author: nimesh <nnagururu@gmail.com>
+Date:   Sun Feb 18 22:12:37 2024 -0500
+
+    adding files for pupil calibration study
+
+[33mcommit 132c5e652188280be15b4b15df9aed92ac40f6b8[m
+Author: nimesh <nnagururu@gmail.com>
+Date:   Mon Jan 29 19:53:05 2024 -0500
+
+    adding ability to select device for footpedal
+
+[33mcommit fe4aca34ae8af7e4a2158b45a04167565f516ac8[m[33m ([m[1;31mupstream/dev_hosp[m[33m)[m
+Author: amunawa2@jh.edu <adnan.munawar@live.com>
+Date:   Wed Jan 17 12:36:22 2024 -0500
+
+    stable simulator on set-up in Pete's office
+
+[33mcommit 49f71626738e17cc445740e5c6db8f394bbbdaf3[m
+Author: nimesh <nnagururu@gmail.com>
+Date:   Mon Oct 30 18:17:14 2023 -0400
+
+    Adding new volumes
+
+[33mcommit dd8ef636bfc3cb9137791c8abb989476f1548e9a[m
+Author: nimesh <nnagururu@gmail.com>
+Date:   Thu Oct 26 15:55:30 2023 -0400
+
+    adding metadata recording to study gui
+
+[33mcommit 91540871deab0167ab5c8561b1d6239a805839f4[m
+Merge: 38ea83a 9389073
+Author: Adnan Munawar <adnanmunawar@users.noreply.github.com>
+Date:   Thu Feb 23 16:07:26 2023 -0500
+
+    Merge pull request #15 from adnanmunawar/study-gui
+    
+    Major cleanup + Study GUI + Additional Anatomies + Footpedals
+
+[33mcommit 93890737043888b0326ce2e1117bcc98a6f77c4b[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Thu Feb 23 15:53:33 2023 -0500
+
+    Updated GUI to show and set the configuration params
+
+[33mcommit 77185b8af8a21bb4bb41fc644c267b2989d44fe8[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Mon Nov 14 14:25:37 2022 -0500
+
+    Fix: Incorrect time conversion
+
+[33mcommit 9ae7eb986e3306ec7dc4d4fe713843125dea2ce2[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Tue Nov 8 17:35:35 2022 -0500
+
+    Added publishing and recording of drill force feedback
+
+[33mcommit 12ac2b2f00e07a4f0515308cd4b9b8dee8580026[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Mon Nov 7 16:02:13 2022 -0500
+
+    Set default drill size to 6mm, and decreasing size on cycling.
+
+[33mcommit 724398bf929994cef2341e5b95fb94736f7d19d5[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Thu Nov 3 19:08:05 2022 -0400
+
+    Fixed exception while terminating data recording
+
+[33mcommit ba8b3f918d6cbbbc0c87540d50e40f06fd9e549b[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Thu Nov 3 19:07:38 2022 -0400
+
+    Updated voxel removal thresholds from resident feedback
+
+[33mcommit 52fab0a1a3ace1d330116c3b0bcc74499c163e0c[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Wed Nov 2 19:20:03 2022 -0400
+
+    Add option to record without Pupil Data + Cleanup + removed old files
+
+[33mcommit 25c4bd906f07596728f6c2e4d4468730e284a60d[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Wed Nov 2 19:18:59 2022 -0400
+
+    Fix data_recording in case no voxels are remove during one record interval
+
+[33mcommit 1801b39c8268ab3993587f6967c1671f6ac70447[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Fri Oct 28 15:31:06 2022 -0400
+
+    Added 1 mm drill + updated default to 4 mm + updated gitignore
+
+[33mcommit d2f1fd9380ce7200c127c22b380b08c11a69216d[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Fri Oct 28 15:29:46 2022 -0400
+
+    Minor fixes to the recording script. Overall it is a mess that needs to be cleaned
+
+[33mcommit 24c5672624fff533f5066d2f9e4c5662ef37d862[m
+Merge: d9de915 6129a96
+Author: Adnan Munawar <adnanmunawar@users.noreply.github.com>
+Date:   Thu Oct 27 18:26:11 2022 -0400
+
+    Merge pull request #1 from jabarragann/study-gui
+    
+    Patch for recording script.
+
+[33mcommit 6129a96e4806cc5749cb97add5ee5b4a509e730c[m
+Author: Juan Antonio Barragan <jbarrag3@jh.edu>
+Date:   Wed Oct 26 15:57:50 2022 -0400
+
+    Apply python auto formatting
+
+[33mcommit d0536b28f095de1e8d07729969a6a88f26a6f4db[m
+Author: Juan Antonio Barragan <jbarrag3@jh.edu>
+Date:   Wed Oct 26 15:57:14 2022 -0400
+
+    Patch 2 for recording script
+    
+    - Removed voxels are stored now as a 2d numpy array
+    - Fix error due to interrupting writing with a Ctrl+c.
+    - Current code has multiple global variables.
+    
+    TODO: rewrite script into classes
+    TODO: locking only while copying numpy arrays in collisions dictionary (write_hdf5 funct).
+
+[33mcommit 4bbbb3e3e8ab43c0de8597f666fb2446a81e362c[m
+Author: Juan Antonio Barragan <jbarrag3@jh.edu>
+Date:   Mon Oct 24 18:01:17 2022 -0400
+
+    data_record.py patch1 bug fix
+    
+    - Inefficient solution
+
+[33mcommit 996ce344f72c0efb891b6ef67669de364ba624db[m
+Author: Juan Antonio Barragan <jbarrag3@jh.edu>
+Date:   Mon Oct 24 15:42:22 2022 -0400
+
+    Data record patch 1 for change in drilling functionality
+    
+    - not best fix
+
+[33mcommit d9de915f4917647e4e0a919a6dfe0d8ee8295bfd[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Tue Oct 18 16:22:14 2022 -0400
+
+    Changed datatype of Voxels.indices msg
+
+[33mcommit d3a7acc52d8ffe53d3f3f346423416bb27e6b401[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Mon Oct 17 19:37:29 2022 -0400
+
+    Broken state. Improved drilling speed but data recording feature is broken now
+
+[33mcommit 62f232ed10c1eaf6ebe56569a443db8198d8720d[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Fri Oct 7 15:59:07 2022 -0400
+
+    Added camera_hmd distortion plugin
+
+[33mcommit ed8111821dc4340291fe4fc4be9f78cdd2c3ec1c[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Fri Oct 7 15:51:00 2022 -0400
+
+    Added plugin for HMD distortion and major restructuring of code
+
+[33mcommit f962c1f5b9ddb5b9dac693f1a45947e09edef193[m
+Author: amunawa2@jh.edu <adnan.munawar@live.com>
+Date:   Thu Sep 15 14:18:56 2022 -0400
+
+    Reorganizing front layer and gaze controller settings
+
+[33mcommit d1f0c9d1819d494c0feca09c048b702cd9e1d85b[m
+Author: amunawa2@jh.edu <adnan.munawar@live.com>
+Date:   Thu Sep 15 14:18:20 2022 -0400
+
+    Added bash script to run everything
+
+[33mcommit 08337e67fe9e0208fbe3fd5b3bbf5619f1e48883[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Wed Sep 14 19:31:21 2022 -0400
+
+    Fix arg parser arguments
+
+[33mcommit 8a1bf362a90cb99aeb86ded0177a4f346716c767[m
+Merge: 0a87c30 38ea83a
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Wed Sep 14 19:12:10 2022 -0400
+
+    Merge remote-tracking branch 'origin/master' into study-gui
+
+[33mcommit 0a87c30668564954adbfac938a8d5215c9ce55d1[m
+Merge: 0d2422f 38ea83a
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Wed Sep 14 19:11:53 2022 -0400
+
+    Merge remote-tracking branch 'origin/master' into study-gui
+
+[33mcommit 38ea83a75e24173649c7c4ea467df6c242844f6e[m
+Merge: a4f4331 cbcf459
+Author: Adnan Munawar <adnanmunawar@users.noreply.github.com>
+Date:   Wed Sep 14 19:10:46 2022 -0400
+
+    Merge pull request #13 from mli0603/master
+    
+    fixed data_record for python3; added function to generate video
+
+[33mcommit cbcf4597ff648480abd79cb4e77d12c98c32f945[m
+Author: mli0603 <zli122@jhu.edu>
+Date:   Wed Sep 14 17:58:57 2022 -0400
+
+    fixed data_record for python3; added function to generate video
+
+[33mcommit 0d2422f77c869ad93b714857d8389e7f0fddf033[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Wed Sep 14 15:30:58 2022 -0400
+
+    Moving methods around, no change in code.
+
+[33mcommit 2ae8d22a4aea3eb675f7d94fc7c1d7ba016aaf9f[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Wed Sep 14 14:50:26 2022 -0400
+
+    Added impl of data recording in the study GUI
+
+[33mcommit 31cc00fa5c3bda44d1ee7e9868bac966e881fcd4[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Wed Sep 14 14:48:58 2022 -0400
+
+    Fixed relative path addressing in data_record.py script
+
+[33mcommit 16c8dab917315b14f0ce4de3cf7cd99dcf00088a[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Tue Sep 13 15:02:16 2022 -0400
+
+    Parameterized spiral motion of the gaze marker
+
+[33mcommit b72bb640a289bee80f63de44e3ce169263bcdbaf[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Tue Sep 13 15:01:02 2022 -0400
+
+    Added calibration marker ADF to default launch args
+
+[33mcommit 72a5c6fbd8b40e955a54bc9baee916df1de3a971[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Fri Sep 9 19:23:28 2022 -0400
+
+    Cleaned up code for loading cameras
+
+[33mcommit a4f770338f8c2641bc10623129837086cadee751[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Fri Sep 9 19:22:28 2022 -0400
+
+    Added buttons for launch different cams and updated GUI
+
+[33mcommit e9fb2f7e0575b38272833606271ebb5ed82ff138[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Thu Sep 8 23:55:05 2022 -0400
+
+    Using QProcess to launch simulation and pupil service + fixing recording
+
+[33mcommit 8ce06af9b90630740df7c4beb337b91607be4f26[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Thu Sep 8 22:56:39 2022 -0400
+
+    WIP: Changing from Popen to QProcess
+
+[33mcommit d1a1a0bb59ebb986cdbb3dfa7228aa755452294d[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Thu Sep 8 13:32:27 2022 -0400
+
+    Cleaning up labels and panels
+
+[33mcommit 11386b2995c2da94215c1b1e23bd7207b77e9eb8[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Thu Sep 8 11:29:39 2022 -0400
+
+    Added label to indicate the beginning of gaze calibration
+
+[33mcommit c783fb5c57aa6e2847b5d09d84d66dbd70f5ae68[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Wed Sep 7 18:54:07 2022 -0400
+
+    Added functionality to record pupil capture
+
+[33mcommit 86701e2591467d8e0965f8622866e5fa80f98b5c[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Wed Sep 7 16:28:08 2022 -0400
+
+    Updated GUI and added buttons for resetting drill and volume
+
+[33mcommit 493d21dc404eb024dee4e2f6d84a4007f6bc221b[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Tue Sep 6 18:31:48 2022 -0400
+
+    Updated GUI
+
+[33mcommit 506055f59238cd91223c32d567033210797a2e47[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Tue Sep 6 17:25:18 2022 -0400
+
+    Major restructuring of code + adding drills with diff shaft len
+
+[33mcommit 9e0ebdf28b8c137f1012a0d2741f8c6f12b56d27[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Sat Sep 3 23:24:12 2022 -0400
+
+    Massive cleanup. Added drills with different shaft lengths.
+
+[33mcommit b1ed274dc1fa07cd13649d0b958d87bd283fcdd4[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Thu Sep 1 19:06:55 2022 -0400
+
+    Fixed the flipped faces of the drill mesh
+
+[33mcommit 370edac8a3e922cc10a80d89cf2cfa45200e7ef5[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Thu Sep 1 19:00:03 2022 -0400
+
+    Parented the light to the camera and updated shader code for shadows
+
+[33mcommit 6e65d3cc5a03bd42646d9730dd5a234a19276397[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Thu Sep 1 18:15:06 2022 -0400
+
+    Setting the gaze marker to be invisible by default
+
+[33mcommit bd9e350d33f98adbf07687e4526cd7bc16229d6d[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Thu Sep 1 18:13:13 2022 -0400
+
+    Adding shadows to the volumes + renaming GL uniforms to be consistent
+
+[33mcommit e88da2104cdf51cf709a7c73faa2d6c95f25f47e[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Thu Sep 1 17:21:03 2022 -0400
+
+    Reducing the freq and ampl of wave generator
+
+[33mcommit 13c382f5a6ff5f2c3d5c29d1c12f1f92589c70f0[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Wed Aug 31 10:36:32 2022 -0400
+
+    Added impl for adding and moving gaze calibration marker
+
+[33mcommit 9dcf1e8654bcbe3b7647e1a7946f181137b765a9[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Mon Aug 29 11:59:17 2022 -0400
+
+    Updated license and author information
+
+[33mcommit 630bfe81f21b7aeab9879a6436592026fadff01a[m
+Author: amunawa2@jh.edu <adnan.munawar@live.com>
+Date:   Thu Aug 25 11:34:47 2022 -0400
+
+    Added wave generator + regenerated GUI icons
+
+[33mcommit 2c19fc49ef3021257de42e8a0a2a0da14bf6f332[m
+Author: amunawa2@jh.edu <adnan.munawar@live.com>
+Date:   Wed Aug 24 18:29:45 2022 -0400
+
+    Added new volumes
+    
+    
+    Added new volumes
+
+[33mcommit 80578370c42006a69dd525f30362b3a97c175d6f[m
+Author: amunawa2@jh.edu <adnan.munawar@live.com>
+Date:   Wed Aug 24 16:09:57 2022 -0400
+
+    Tweaking default values
+
+[33mcommit ca7039d1de14dd60776dee3d614e5935df2c1c76[m
+Author: amunawa2@jh.edu <adnan.munawar@live.com>
+Date:   Wed Aug 24 15:36:35 2022 -0400
+
+    Added func for device clutching via footpedal
+
+[33mcommit 05e6223cc776c3289f2f46fc57d536ee8150715e[m
+Author: amunawa2@jh.edu <adnan.munawar@live.com>
+Date:   Wed Aug 24 15:30:32 2022 -0400
+
+    Improved joystick/footpedal interface and assigned func to move cam with it
+
+[33mcommit 95641c0b61f72353a065b90d2f7aa1a02ec36a9c[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Wed Aug 24 10:34:51 2022 -0400
+
+    WIP: added footpedal interface + moved code to plugin folder + some cleanup
+
+[33mcommit 32eeeef68b3f0965b9ed3f776af94add04863909[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Thu Aug 18 16:42:22 2022 -0400
+
+    Making the single stereo camera fullscreen on the VR headset
+
+[33mcommit b2e9a4776a0cdb7b9b97ae3accca05bf9ae2bf59[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Thu Aug 11 18:28:26 2022 -0400
+
+    Added changing eye separation for single stereo camera
+
+[33mcommit e5d5119266c36556686e4e7065217140aac3588f[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Wed Aug 10 12:01:51 2022 -0400
+
+    Updated gui and implemented dummy recording functionality
+
+[33mcommit 1e694427aa1de154e81f2e2bb76a8f25048bb8a3[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Mon Aug 8 18:44:58 2022 -0400
+
+    Changed icons and other minor changes
+
+[33mcommit 2b240f1a07fe097c60ec0f5ee32321ec5d45826e[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Mon Aug 8 18:14:00 2022 -0400
+
+    Added .yaml file for gui and launch setup
+
+[33mcommit 1b1e07870c3be3653f35c6b8eb5aeb1dc05d7357[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Mon Aug 8 11:36:42 2022 -0400
+
+    Added experimental gui for user-study
+
+[33mcommit a4f4331bc8ae2fcccd76cf70962bb6cc7d4a56dc[m
+Merge: d6a4939 4b12d81
+Author: Adnan Munawar <adnanmunawar@users.noreply.github.com>
+Date:   Mon Aug 1 16:27:22 2022 -0400
+
+    Merge pull request #12 from adnanmunawar/vol-slicing-fix
+    
+    Fix volume slicing for non-normalized dimensions
+
+[33mcommit 4b12d8104d7428235ecfc6de5cd0abc4bc454608[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Mon Aug 1 15:54:31 2022 -0400
+
+    Fix volume slicing for non-normalized dimensions
+
+[33mcommit d6a4939a5eab5cdb63a1f0a2edf2fe007ba91c20[m
+Merge: e4cb5a6 fb8eefe
+Author: Adnan Munawar <adnanmunawar@users.noreply.github.com>
+Date:   Tue Jul 19 23:50:51 2022 -0400
+
+    Merge pull request #11 from adnanmunawar/seg_to_png_fix
+    
+    Updated script to convert segmentation NRRDs to PNGs
+
+[33mcommit fb8eefef8add47178a5a85d85e1fe8d2b783da46[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Mon Jul 18 18:34:12 2022 -0400
+
+    Updated script to convert segmentation NRRDs to PNGs
+
+[33mcommit e4cb5a61f3d691364b3fb19f3ec342eff903e7c6[m
+Merge: 7f38156 63504ae
+Author: Adnan Munawar <adnanmunawar@users.noreply.github.com>
+Date:   Fri Apr 29 00:14:36 2022 -0400
+
+    Merge pull request #8 from mli0603/master
+    
+    Minor fix for python scripts + Changing pose of volumes, light and camera near and far planes.
+
+[33mcommit 63504aeb95f1c557ec53473fbc6e160bc3934cc9[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Thu Apr 28 18:50:04 2022 -0400
+
+    Should replicate the original lighting.
+    
+    Anyway, we may use MatCap so light placement would be irrelevant
+
+[33mcommit 8ac7abfede611635283907a5373d31d9150cae2b[m
+Merge: 9bc3e81 de76378
+Author: mli0603 <zli122@jhu.edu>
+Date:   Tue Apr 26 21:17:01 2022 -0400
+
+    Merge branch 'master' of github.com:mli0603/volumetric_drilling
+
+[33mcommit 9bc3e81ba4bc3b4f906618de4cda1773491e93ae[m
+Author: mli0603 <zli122@jhu.edu>
+Date:   Tue Apr 26 21:16:49 2022 -0400
+
+    record volume pose in data_record.py; fixed data validation; fixed python2 compatibility in utils.py
+
+[33mcommit de76378d206d093efdae9010c07f0f768bb03c22[m
+Merge: 28d0aba 7f38156
+Author: Max Zhaoshuo Li <zli122@jhu.edu>
+Date:   Mon Apr 25 16:23:53 2022 -0400
+
+    Merge branch 'LCSR-SICKKIDS:master' into master
+
+[33mcommit 7f38156576276dd23e558a5cfecf53fe674b9569[m
+Merge: 357d333 5327fc5
+Author: Max Zhaoshuo Li <zli122@jhu.edu>
+Date:   Mon Apr 25 14:47:40 2022 -0400
+
+    Merge pull request #9 from adnanmunawar/enhanced-rendering
+    
+    Volume Smoothing + Matcaps + Drill Sound + Cleanup
+
+[33mcommit 5327fc574fdb37abc6222ce3d49ac21ab2604668[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Sat Apr 23 14:07:12 2022 -0400
+
+    Removed unused images + changed text position
+
+[33mcommit 8e0688ff7111b8dda8199ed376f377c4f0fddd61[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Sat Apr 23 14:00:30 2022 -0400
+
+    Adjusting position of screen text
+
+[33mcommit 817a005b505175d5747050a94bdac3d9bf7d5349[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Sat Apr 23 13:41:34 2022 -0400
+
+    Adding CLIs to change matcaps
+
+[33mcommit 28d0abae5a24078594e251fa50f6aa0aced69155[m
+Author: mli0603 <zli122@jhu.edu>
+Date:   Sun Apr 17 14:32:37 2022 -0400
+
+    fixed simulation parameters so it is closer to real setting
+
+[33mcommit 09b142258dde4eac7a7daa4447e6cb15a1864bf9[m
+Author: mli0603 <zli122@jhu.edu>
+Date:   Sun Apr 17 13:55:03 2022 -0400
+
+    fixed bug in ambf_move.py; fixed python2 compatibility in utils.py
+
+[33mcommit 8725024a24db802c2d1378b37b0bc94a03f27af8[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Fri Mar 4 12:48:25 2022 -0500
+
+    Resetting the drill pose in case it gets stuck using CTRL+R
+
+[33mcommit f3f36ffc3c511b3b3d526542af11c71a3c02d587[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Thu Mar 3 12:36:18 2022 -0500
+
+    Fixed drill pose reset
+
+[33mcommit c13812640863b00448ac71d1b670f4c8a1168a4b[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Thu Mar 3 12:13:06 2022 -0500
+
+    Fix, reset the simulation with ALT+R
+
+[33mcommit 000b3d8aec53a545ee200dcdbac7ba5459e0f1ae[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Wed Mar 2 17:51:42 2022 -0500
+
+    Adding support for drill sound
+
+[33mcommit 89f5d83707090e59b0b3bb025e89de14cafbd849[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Wed Mar 2 17:50:05 2022 -0500
+
+    Adding the keyboard option to adjust IPD is two cameras names "cameraL" and "cameraR" are defined left / right stereo view
+
+[33mcommit a8d479dcd695708d5405e615f303f2e1ddafb4f5[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Wed Mar 2 17:48:32 2022 -0500
+
+    Allowing device clutching while camera clutch is active
+
+[33mcommit 4537b8f8497589cd4180e3bc04ff296338729a78[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Tue Mar 1 15:51:15 2022 -0500
+
+    Cleaned up implementation of changing drill burr sizes
+
+[33mcommit 7714a5dd6bc6180e1ddfe929efcc3e84d4d83879[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Tue Mar 1 14:30:16 2022 -0500
+
+    Bug: keyboard callback. Use '==' instead of '='
+
+[33mcommit 11c14a3f86c743bd1eec1943cae06bb8bf751428[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Tue Mar 1 12:42:30 2022 -0500
+
+    Added camera control mode + cleaned up some logic
+
+[33mcommit 9ba8d13316bd93b92513537f28fa174ab92faf68[m
+Merge: a8f4527 d68fa97
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Mon Feb 21 19:07:08 2022 -0500
+
+    Merge branch 'master' into enhanced-rendering
+
+[33mcommit d68fa978b07cb445573c3d7625112ee49b4fec27[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Mon Feb 21 19:05:06 2022 -0500
+
+    Updating code and shaders
+
+[33mcommit a8f45277f71c21f3651a5958d49e31312757aa4d[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Mon Feb 21 12:36:50 2022 -0500
+
+    Adding matcaps for enhanced rendering
+
+[33mcommit 42588ebe746ae9f68fdd64f1c5a99ed766c890c9[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Thu Feb 17 18:58:42 2022 -0500
+
+    Implemented volume smoothing using gradient smoothing
+
+[33mcommit 85a022873be68024a2399f966e38e0863ed9d84f[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Thu Feb 17 18:58:13 2022 -0500
+
+    Move main light for better volume illumination
+
+[33mcommit 357d333b143846bd4ab9442940327cac4beb36df[m
+Merge: 95d5d18 43d1081
+Author: Nimesh Nagururu <61888209+nnagururu@users.noreply.github.com>
+Date:   Tue Feb 8 12:42:41 2022 -0500
+
+    Merge pull request #7 from adnanmunawar/master
+    
+    Removing all the three voxels found during a collision event
+
+[33mcommit 43d108112f45bc447373d5b088812914b9fe7568[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Mon Feb 7 15:20:20 2022 -0500
+
+    Removing all the three voxels found during a collision event
+
+[33mcommit 95d5d18f68fed870054ff14d1c40cce79ee9a9a4[m
+Merge: e89eeb7 43f3c37
+Author: Nimesh Nagururu <61888209+nnagururu@users.noreply.github.com>
+Date:   Fri Feb 4 10:04:43 2022 -0500
+
+    Merge pull request #6 from adnanmunawar/master
+    
+    Hiding the stereo and depth camera to save computation
+
+[33mcommit 43f3c3765b12fd24d65d6892361b7043c5c4bc66[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Wed Feb 2 12:25:28 2022 -0500
+
+    Hiding the stereo and depth camera to save computation
+    
+    Newer features in AMBF allow for the hiding of a camera and allow for its video or depth to be published. This saves a rendering pass and computational resources.
+
+[33mcommit e89eeb7231bd0338544ffb4db3206c06024ee2ba[m
+Merge: 1a349d7 4ae9c67
+Author: Max Zhaoshuo Li <zli122@jhu.edu>
+Date:   Mon Jan 31 15:58:46 2022 -0500
+
+    Merge pull request #4 from adnanmunawar/master
+    
+    Creating separate logic for controlling the drill via ROS Comm
+
+[33mcommit 4ae9c6799f13466ec4664af73d4e2f44dd62f1ba[m
+Merge: 8c15583 1a349d7
+Author: Max Zhaoshuo Li <zli122@jhu.edu>
+Date:   Mon Jan 31 15:58:02 2022 -0500
+
+    Merge branch 'master' into master
+
+[33mcommit 8c15583834887596d0832a18cef2ca5a4837b8f1[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Mon Jan 31 14:18:45 2022 -0500
+
+    Should fix the drill jumping issue in PR #4
+
+[33mcommit 1a349d7353efa8617a9cc0ce32fc7af25382d189[m
+Merge: 52dee8b 8730d4a
+Author: Max Zhaoshuo Li <zli122@jhu.edu>
+Date:   Sat Jan 29 16:57:14 2022 -0500
+
+    Merge pull request #5 from nnagururu/master
+    
+    Updates to Vdrilling Publishers
+
+[33mcommit 8730d4a005f4d1f21b86cdfac18081e07e433dd1[m
+Merge: acf5e54 a2fecee
+Author: lcsr-owl <nnagururu@gmail.com>
+Date:   Sat Jan 29 16:52:50 2022 -0500
+
+    Merge branch 'master' of https://github.com/nnagururu/volumetric_drilling
+
+[33mcommit acf5e549d8a2c7fe455d1181e4dd65698145ea46[m
+Author: lcsr-owl <nnagururu@gmail.com>
+Date:   Sat Jan 29 16:51:06 2022 -0500
+
+    README updates
+
+[33mcommit a2fecee8ede7501f73b3bc512c724d9f948cd067[m
+Author: Max Li <zli122@jhu.edu>
+Date:   Sat Jan 29 16:32:48 2022 -0500
+
+    change sim time to time stamp; modify calculation slightly for stability
+
+[33mcommit 8f7c6afda2b1049a6fa3841cc3ec366dd3b1f5b8[m
+Merge: 0bf4dc0 291ed29
+Author: lcsr-owl <nnagururu@gmail.com>
+Date:   Sat Jan 29 15:25:06 2022 -0500
+
+    Merge branch 'master' of https://github.com/nnagururu/volumetric_drilling
+
+[33mcommit 0bf4dc05b36774e49fcd644cf34328d61726aee6[m
+Author: lcsr-owl <nnagururu@gmail.com>
+Date:   Sat Jan 29 15:24:01 2022 -0500
+
+    publisher for voxel volume
+
+[33mcommit 291ed2931aecc2402db679cc8492347c945a45c3[m
+Author: Max Li <zli122@jhu.edu>
+Date:   Thu Jan 27 13:06:35 2022 -0500
+
+    fixed output path
+
+[33mcommit 5d6b39c64b2690115ce79c308899becd125bcc68[m
+Merge: 0a96bd6 5b5b683
+Author: Max Li <zli122@jhu.edu>
+Date:   Thu Jan 27 13:05:18 2022 -0500
+
+    Merge branch 'master' of github.com:nnagururu/volumetric_drilling into nnagururu/master
+
+[33mcommit 5b5b68351655ca6adfa83cab5ee7883daf1d272b[m
+Author: lcsr-owl <nnagururu@gmail.com>
+Date:   Tue Jan 25 13:46:59 2022 -0500
+
+    voxels removed color changed to int
+
+[33mcommit c8a83cfef0c108b5e9ca772842c8d804099b1f8b[m
+Author: lcsr-owl <nnagururu@gmail.com>
+Date:   Tue Jan 25 13:23:13 2022 -0500
+
+    added burr change publisher to data recording script
+
+[33mcommit 0a96bd6e7db3bf91a0181a8392b2cb3d4abe0b18[m
+Author: Max Li <zli122@jhu.edu>
+Date:   Mon Jan 24 15:10:27 2022 -0500
+
+    added extra flag to separate drilling and non-drilling validation
+
+[33mcommit 7bae90e5537c57aeac7cb1400e579858db91cda5[m
+Author: Max Li <zli122@jhu.edu>
+Date:   Sun Jan 23 21:20:09 2022 -0500
+
+    fix data validation not taking into drill motion and drilling into account
+
+[33mcommit 11901ce836b7f06ee6a4ca4afed498566a96ba4e[m
+Author: Max Li <zli122@jhu.edu>
+Date:   Sun Jan 23 21:00:53 2022 -0500
+
+    added nrrd header as pickle; compute conversion factor instead of hard-coding
+
+[33mcommit 0db93bd383dac569919e4010cdb3193e07f5b203[m
+Author: Max Li <zli122@jhu.edu>
+Date:   Fri Jan 21 19:41:51 2022 -0500
+
+    changed the default interval from 20 to 5 to ensure a publishing frequency of 5 Hz
+
+[33mcommit cf358cda560184c751c8e7a8e4774bc07c3035f1[m
+Author: lcsr-owl <nnagururu@gmail.com>
+Date:   Thu Jan 20 18:57:39 2022 -0500
+
+    added publisher for burr size change event
+
+[33mcommit d87a01a9670ad9ec44faaad141f75371ac3a101f[m
+Author: lcsr-owl <nnagururu@gmail.com>
+Date:   Thu Jan 20 16:31:19 2022 -0500
+
+    halved drill bit size as 2mm, 4mm, and 6mm describe outside diameter not radius
+
+[33mcommit 47c1c29fb4951b379c7b99be07f62baa73505fec[m
+Author: lcsr-owl <nnagururu@gmail.com>
+Date:   Thu Jan 20 15:10:29 2022 -0500
+
+    fixing bugs in voxels_removed publisher: sim_time moved into header, color of voxel fixed
+
+[33mcommit 7a116db9f35e034afd7dfaf25a7baab1959f648c[m
+Merge: de3c81d 52dee8b
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Thu Jan 20 12:40:55 2022 -0500
+
+    Merge branch 'master' of https://github.com/LCSR-SICKKIDS/volumetric_drilling
+
+[33mcommit de3c81dfe5b68eb802a630859242ef0d97d4ad19[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Thu Jan 20 12:39:49 2022 -0500
+
+    Fixing the rotation of drill via keyboard in PR #4
+
+[33mcommit 52dee8b92fc9fb6495bb9e6397c108fdaeca6e0d[m
+Merge: 83ed830 a02d792
+Author: Nimesh Nagururu <61888209+nnagururu@users.noreply.github.com>
+Date:   Wed Jan 19 15:29:30 2022 -0500
+
+    Merge pull request #2 from mli0603/compression
+    
+    Added compression in data record
+
+[33mcommit a7cb41dddf2dfdc96ee0b39c2692a1757f6b5e18[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Mon Jan 17 15:39:22 2022 -0500
+
+    Update Readme to add the drill's control model toggling info
+
+[33mcommit b0bf43b19229443929a6f211d660459e3c6cd20d[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Mon Jan 17 15:27:05 2022 -0500
+
+    Separating drill control via ROS Comm from Keyboard / Haptic Device
+    
+    Use CTRL + O to toggle between Haptic Device / Keyboard Control and Control via ROS Comm. There is text on the screen that denotes what Drill control model is currently active.
+
+[33mcommit ffdb829dbebcff2d0e12e2e34cc92137cc2af831[m
+Merge: ccee552 83ed830
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Mon Jan 17 15:23:10 2022 -0500
+
+    Merge remote-tracking branch 'origin/master'
+
+[33mcommit a02d7920a932a5f389c8be9844361e4d0ccb5d1b[m
+Merge: c19aea9 83ed830
+Author: Max Zhaoshuo Li <zli122@jhu.edu>
+Date:   Mon Jan 17 14:11:18 2022 -0500
+
+    Merge branch 'LCSR-SICKKIDS:master' into compression
+
+[33mcommit c19aea9147b7c8cc2b3e570287e29683075edcaf[m
+Merge: a99f743 b0d295e
+Author: Max Li <zli122@jhu.edu>
+Date:   Mon Jan 17 11:07:02 2022 -0500
+
+    Merge branch 'compression' of github.com:mli0603/volumetric_drilling into compression
+
+[33mcommit a99f743b35819e1aeccd2aab6aedf6e84891da20[m
+Author: Max Li <zli122@jhu.edu>
+Date:   Mon Jan 17 11:03:20 2022 -0500
+
+    added `objects` argument to specify which objects to track
+
+[33mcommit b0d295e40753aaf552c91f3afadf03c66c5cd751[m
+Author: Max Li <zli122@jhu.edu>
+Date:   Mon Jan 17 11:03:20 2022 -0500
+
+    added `objects` argument to specify which objects to track
+
+[33mcommit ecb966847ac946e3ebc55490e3deb67fdbafb1a0[m
+Author: Max Li <zli122@jhu.edu>
+Date:   Sun Jan 16 17:39:30 2022 -0500
+
+    data record: added compression; ctrl+c to quit;
+
+[33mcommit a970bd72a2210c71d7b9a817532a1548bdad2c18[m
+Author: Max Li <zli122@jhu.edu>
+Date:   Sat Jan 15 13:34:05 2022 -0500
+
+    added quaternion multiplication script
+
+[33mcommit 83ed830dbb5e08e690dff43d268b88178388a9ba[m
+Merge: ec146dc ccee552
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Thu Jan 13 17:00:31 2022 -0500
+
+    Merge branch 'master' of https://github.com/LCSR-SICKKIDS/volumetric_drilling
+
+[33mcommit ccee5523844bc6c081cb2e2f1e15243e10d637cd[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Thu Jan 13 13:39:52 2022 -0500
+
+    Fix: Re-enabling control via keyboard.
+    
+    The new impl is not perfect as the drill is not stopped the surface of the volume.
+
+[33mcommit 14c64d3496dd32e04c6197cd1692e5f4960037cb[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Thu Jan 13 13:18:31 2022 -0500
+
+    Compiltion Fix: No need to build vdrilling_msgs in a separate build folder
+    
+    Make sure to source the volumetric_drilling/build/devel/setup.bash folder to access the vdrilling_msgs from other terminals/programs
+
+[33mcommit 9af06a22ee8c5c3e7470c68a06477c77c001ddc5[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Thu Jan 13 13:16:53 2022 -0500
+
+    Fix: The drills AMBF ROS Comm can now be used to control the drill if not haptic device is attached
+
+[33mcommit ec146dcfd8473a9e882eb33c194a0b837aae919a[m
+Merge: bede704 9bc4d45
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Wed Jan 12 15:24:58 2022 -0500
+
+    Merge branch 'master' of https://github.com/LCSR-SICKKIDS/volumetric_drilling
+
+[33mcommit 9bc4d45d5c23226db75c718e7aa277850c77cb93[m
+Merge: 01383dc 74d25ae
+Author: lcsr-owl <nnagururu@gmail.com>
+Date:   Wed Jan 12 03:12:37 2022 -0500
+
+    Merge branch 'master' of https://github.com/LCSR-SICKKIDS/volumetric_drilling
+
+[33mcommit 01383dcf33557235b9e1189c16818de1e2772d89[m
+Author: lcsr-owl <nnagururu@gmail.com>
+Date:   Wed Jan 12 03:10:16 2022 -0500
+
+    updates to executbale
+
+[33mcommit 763234bec0950bdfb69657b71d7d5c8b23c4d800[m
+Author: lcsr-owl <nnagururu@gmail.com>
+Date:   Wed Jan 12 02:57:58 2022 -0500
+
+    working subscriber in data_record
+
+[33mcommit 74d25ae7aeac717eb6a72a2c1f8a66019569698f[m
+Author: Max Li <zli122@jhu.edu>
+Date:   Tue Jan 11 21:14:47 2022 -0500
+
+    switched to async filter by default
+
+[33mcommit b3ac4b1bc61cde064ecacbcfd93015f27c3f14a7[m
+Merge: 996da9e 2c1e767
+Author: lcsr-owl <nnagururu@gmail.com>
+Date:   Tue Jan 11 19:17:50 2022 -0500
+
+    merged CMakeLists.txt
+
+[33mcommit 996da9e55bffe09e95277b2404dcef14324c41ab[m
+Author: lcsr-owl <nnagururu@gmail.com>
+Date:   Tue Jan 11 19:10:31 2022 -0500
+
+    working voxels removed publisher
+
+[33mcommit bede704da40129fa1bdc2100191aea60fc430d94[m
+Merge: 6c84e5b 2c1e767
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Tue Jan 11 18:19:56 2022 -0500
+
+    Merge branch 'master' of https://github.com/LCSR-SICKKIDS/volumetric_drilling
+
+[33mcommit 6c84e5bcedd8f0dbe87e2f6829515be0f24ed5b7[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Tue Jan 11 18:19:41 2022 -0500
+
+    Increased stiffness of volumeObject
+
+[33mcommit 2c1e767a442e4a7e84bc2ed60521f3ad88a19609[m
+Author: Max Li <zli122@jhu.edu>
+Date:   Tue Jan 11 17:38:13 2022 -0500
+
+    lower logging level for timer_callback to NOTSET; exit script right away if specified topics are not there
+
+[33mcommit 5ef62417026995949291a89b0b1bd0481888cddb[m
+Author: Max Li <zli122@jhu.edu>
+Date:   Tue Jan 11 09:15:53 2022 -0500
+
+    sanity check of simulator is launched
+
+[33mcommit e4dc1c7eb8df55cc61b975291c8bc3756d6dc6c5[m
+Author: Max Li <zli122@jhu.edu>
+Date:   Mon Jan 10 19:59:32 2022 -0500
+
+    fixed missing scale in pose; added drilling verification; moved near clipping plane to 0.3m for drilling
+
+[33mcommit 435e1fd3774bc89d047c1045b92e37e1f8cfe429[m
+Author: Max Li <zli122@jhu.edu>
+Date:   Mon Jan 10 15:37:48 2022 -0500
+
+    defaulting publish interval to 20 for recording rate of ~5Hz; added additional sanity check and notes in data recording; moved synchronizer for debugging; updated default args for adf_configs.py; minor changes in ambf_move.py
+
+[33mcommit 67be7f8d27adf123133ba74ebea2090cf775a904[m
+Merge: f381e3b 469e77a
+Author: Max Li <zli122@jhu.edu>
+Date:   Sun Jan 9 12:49:46 2022 -0500
+
+    Merge branch 'master' of github.com:LCSR-SICKKIDS/volumetric_drilling
+
+[33mcommit f381e3b5586fe1287a36d71cac7a7313f1678a97[m
+Author: Max Li <zli122@jhu.edu>
+Date:   Sun Jan 9 12:49:40 2022 -0500
+
+    update adf config script and adf configs
+
+[33mcommit 469e77a09b076483e3e6ae3d4b2bc9a330897453[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Fri Jan 7 19:40:38 2022 -0500
+
+    Updated README.md
+
+[33mcommit 3daac213a75f29d244a67acddd7aefe098b6f9f2[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Fri Jan 7 19:25:08 2022 -0500
+
+    Moved the lights closer to the volume for better illumination
+
+[33mcommit a007c7027b0fa861d4ff830233f2acf57d5fba16[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Fri Jan 7 19:20:11 2022 -0500
+
+    Initializing the drill closer the volume + not obstructing the main view
+
+[33mcommit 3da6bd05d0b277787a4bba0625a95b6ebf88a921[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Fri Jan 7 19:17:43 2022 -0500
+
+    Plugin reset resets the drill pose and the volume to its original form
+
+[33mcommit 7056db0f601d07ca3ec3030fa864560a500edc57[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Fri Jan 7 19:17:16 2022 -0500
+
+    Adding the option to reset the volume using (CTRL + N)
+
+[33mcommit e0157385dad7e63c8ce24baabd48a4fff289db91[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Thu Jan 6 22:28:40 2022 -0500
+
+    Cleaning up CMakeLists.txt file (CHECKOUT LATEST AMBF TO COMPILE)
+
+[33mcommit f080c7012656c557b79ef396b0d0b050614f5dbe[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Thu Jan 6 22:27:35 2022 -0500
+
+    Adding return statements to non-void methods
+
+[33mcommit 1144d3070cd4a80bf85b99a70f2ed96ed98e0256[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Thu Jan 6 16:37:05 2022 -0500
+
+    Orienting the drill velocity and force feedback in the camera view frame
+
+[33mcommit 8b7e2f4478ca0baeb7bacd3a745d00563aa6ef5c[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Thu Jan 6 16:26:05 2022 -0500
+
+    Changed all global method calls to local
+
+[33mcommit 0ada822d4210019efe3522e8187c0fd06ad6f102[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Thu Jan 6 16:22:26 2022 -0500
+
+    Fixed drill control via keyboard
+
+[33mcommit c0139a5b8eebc51523485c8cca8882c7f33d7b36[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Thu Jan 6 15:24:57 2022 -0500
+
+    Consolidating the pose update of all tool cursors into a single method
+
+[33mcommit b42979f06da4b85be1b4fe9ccc43c16226a02582[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Thu Jan 6 14:59:07 2022 -0500
+
+    Cleanup: changing global vars and fcns to class members and methods
+
+[33mcommit abd3ff3c2a305ab352f0d4a1a9bfd48dc3903d69[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Thu Jan 6 14:20:55 2022 -0500
+
+    Enabling the position clutching of drill
+
+[33mcommit b62eeec764db41c5c3e9045617fd6f869f0ee683[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Thu Jan 6 14:19:31 2022 -0500
+
+    Set the correct radius for the tip tool cursor
+
+[33mcommit 5673e3e6e572a11f5731ea6cfd06a3a36520823c[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Tue Dec 28 18:18:18 2021 -0500
+
+    Updated scripts + added an test for online validation
+
+[33mcommit fc898ba6ca11bdde194dfdabb3c7c19bea894231[m
+Merge: 41be8f5 ebf083b
+Author: lcsr-owl <nnagururu@gmail.com>
+Date:   Thu Dec 23 18:25:26 2021 -0500
+
+    Merge branch 'master' of https://github.com/LCSR-SICKKIDS/volumetric_drilling
+
+[33mcommit 41be8f55778f6c95230f14685eef8436ad248b85[m
+Author: lcsr-owl <nnagururu@gmail.com>
+Date:   Thu Dec 23 07:34:44 2021 -0500
+
+    update camera_sync file to take multiple ADFs as arguments
+
+[33mcommit d1780a79cf20d50d66c5254b21cb2906a398fb06[m
+Author: lcsr-owl <nnagururu@gmail.com>
+Date:   Thu Dec 23 06:15:48 2021 -0500
+
+    updated camera_sync and ADFs
+
+[33mcommit aa27b409fdaf175e4cf7b94b9f9b5b7d7511e405[m
+Author: lcsr-owl <nnagururu@gmail.com>
+Date:   Wed Dec 22 23:37:29 2021 -0500
+
+    making syntax consistent throughout ADFs
+
+[33mcommit ebf083b7a6082e52785042d8996a820ea3170f6f[m
+Author: Max Zhaoshuo Li <zli122@jhu.edu>
+Date:   Tue Dec 21 13:15:39 2021 -0500
+
+    fixed broken url
+
+[33mcommit 40170d1a2e5ecd09e32bdcbfd0a23050f3b665bc[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Mon Dec 20 19:26:19 2021 -0500
+
+    Added colors to assist in debugging
+
+[33mcommit 8ee3efc50496d47b62777665fcc313c2f1b20502[m
+Author: mli0603 <zli122@jhu.edu>
+Date:   Fri Dec 17 11:12:35 2021 -0500
+
+    update readme
+
+[33mcommit 192538981423df6e8c46fa4b01c04e2a8af3ce30[m
+Author: mli0603 <zli122@jhu.edu>
+Date:   Fri Dec 17 11:05:22 2021 -0500
+
+    added data validation scripts, however currently images and poses are out of sync
+
+[33mcommit d5ba67d8d78ede36efbbe6d9f48f27003e7f055e[m
+Author: mli0603 <zli122@jhu.edu>
+Date:   Wed Dec 15 16:45:52 2021 -0500
+
+    more todos for sync cam param; refactored data recording script for storage efficiency
+
+[33mcommit 7ed8bee44417b3fce1911303712074a8ef2eb933[m
+Author: lcsr-owl <nnagururu@gmail.com>
+Date:   Mon Dec 13 18:24:03 2021 -0500
+
+    modifying data gen script to change output based on scale
+
+[33mcommit 72fbaf8220473f2c8d0431435c58be6686d2b847[m
+Merge: 8c17d88 2e41b50
+Author: mli0603 <zli122@jhu.edu>
+Date:   Mon Dec 13 17:38:06 2021 -0500
+
+    Merge branch 'master' of github.com:adnanmunawar/volumetric_drilling
+
+[33mcommit 8c17d88a484482ad7bc41d0be825638471bd664f[m
+Author: mli0603 <zli122@jhu.edu>
+Date:   Mon Dec 13 17:37:58 2021 -0500
+
+    added v1 of camera sync scripts
+
+[33mcommit 2e41b504f71efaf1e65c176c295e87e8e70a025c[m
+Author: Max Zhaoshuo Li <zli122@jhu.edu>
+Date:   Mon Dec 13 15:45:28 2021 -0500
+
+    update citation
+
+[33mcommit b8524d62cd216fad7f625961dd6f386ac73b694f[m
+Author: Nimesh <nnagururu@gmail.com>
+Date:   Wed Nov 10 16:53:45 2021 -0500
+
+    All sizes and distances are to scale with respect to volume. Volume dimensions are 0.049664 m^3. Hence scale factor is 1 AMBF Unit = 0.049664. Volume dimensions are now (1.0,1.0,1.0) and Drill Scale, Drill Bit Sizes, Baseline and Focal Length have been changed according to scaling factor.
+
+[33mcommit cb577490c8c0b569ac9961d8179f6247b03eb2c0[m
+Author: Nimesh <nnagururu@gmail.com>
+Date:   Fri Oct 15 03:44:31 2021 -0400
+
+    Minor edits to readme file, changed location and added dexcription for camera_sync file, uploaded data_gen script
+
+[33mcommit 4d2564d8ac0d701afc085aed346f095951c35069[m
+Author: nnagururu <61888209+nnagururu@users.noreply.github.com>
+Date:   Sat Oct 9 23:24:23 2021 -0400
+
+    Update README.md
+
+[33mcommit 6366d8f49f59175ce74be81a13859ac18876b771[m
+Author: nnagururu <61888209+nnagururu@users.noreply.github.com>
+Date:   Sat Oct 9 21:49:36 2021 -0400
+
+    Update README.md
+
+[33mcommit e056a95fbbd09a4fa4ef1aa85f263ab4cb076291[m
+Author: nnagururu <61888209+nnagururu@users.noreply.github.com>
+Date:   Wed Oct 6 17:31:41 2021 -0400
+
+    Camera Sync Python file
+    
+    Edit segmentation_camera.yaml ADF then edits the stereo cameras when file is run. Can edit baseline inside camera_sync file, its defaulted to 0.065m.
+
+[33mcommit 3cb4e27e59525054e9e74482392100fd9f852f35[m
+Author: mli0603 <zli122@jhu.edu>
+Date:   Tue Aug 31 10:12:52 2021 -0400
+
+    fixed units in the drilling sphere; fixed focal length and volume location so they are closer to real application
+
+[33mcommit c0efb6a5d0dad943e8f320a0b98839e203dae30b[m
+Author: Adnan Munawar <adnanmunawar@users.noreply.github.com>
+Date:   Wed Aug 25 16:17:00 2021 -0400
+
+    Update README.md
+
+[33mcommit f76ff18157a4a33ef51aa58d1a8253110f682971[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Thu Aug 5 17:48:14 2021 -0400
+
+    Added relative plugin path for the plugin
+
+[33mcommit 83865ae53f95c888d41d4154ec49efa407437600[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Mon Jul 19 13:26:26 2021 -0400
+
+    Added a python script for poor man's VR.
+
+[33mcommit 7f6fe2ee63a2e4196ce205f19c6cb60491e01f50[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Mon Jul 19 13:26:04 2021 -0400
+
+    Added different ADF files for loading different cameras + Improved the README file
+
+[33mcommit a9906e6975a0f3b13d92e22288f6ff1cd0b375f9[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Fri Jul 16 18:40:47 2021 -0400
+
+    Updated README
+
+[33mcommit d541fb9627911054af035e736f4e7c11290eea13[m
+Merge: ce9ab26 159812a
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Fri Jul 16 18:39:32 2021 -0400
+
+    Merge remote-tracking branch 'origin/master'
+
+[33mcommit ce9ab26bd5d957ca9e81ad37328439f7336b08df[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Fri Jul 16 18:39:17 2021 -0400
+
+    Changing the signature of the init method
+
+[33mcommit 159812ac4ab187d8353a0fb9fd4a2833966a76de[m
+Author: nnagururu <61888209+nnagururu@users.noreply.github.com>
+Date:   Fri Jul 16 11:34:39 2021 -0400
+
+    Update README.md
+    
+    Changing launch commands to work
+
+[33mcommit 0a3b7bdabc77d0bff70ec674410545909effc40d[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Fri Jul 16 00:52:51 2021 -0400
+
+    Added a medium res volume and updated README
+
+[33mcommit a9da04daa46dbe291191035b11a02946a0067e27[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Fri Jul 16 00:20:21 2021 -0400
+
+    Updated README.md
+
+[33mcommit 36b64c2eb752879f38da48ff342316020ed431a9[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Fri Jul 16 00:15:16 2021 -0400
+
+    Adding an Rviz config file for viewing the drilling_simulator camera contents
+
+[33mcommit 5650f9588a8af7e1eb89a92b5433c2aa8b885955[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Fri Jul 16 00:14:31 2021 -0400
+
+    Breaking down the drill and volume into separate ADF files
+
+[33mcommit c57b02969f606a763290dc2b0e5ff4e1fcc8794e[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Fri Jul 16 00:13:30 2021 -0400
+
+    Changing the color of drillBurr
+
+[33mcommit 49ba4a281e57209b9b13af5a9351f37abbe79f66[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Thu Jul 15 23:56:53 2021 -0400
+
+    Added command line options to specify number of tool cursors and distance between them
+
+[33mcommit 7e64fc643a4f6a3ef9b51cf9fdf75073811188a6[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Thu Jul 15 23:33:38 2021 -0400
+
+    Adding an ADF file with two camera's that can be loaded separately
+    
+    The two cameras are for stereo and they are parented to the main camera in the world file
+
+[33mcommit cdb612d31598613c94d4e49ba42d05015a18bbff[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Thu Jul 15 23:32:27 2021 -0400
+
+    Setting the drill movements w.r.t the camera frame
+
+[33mcommit 1aa630309be4ce442533e17a59c222218269068b[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Thu Jul 15 17:38:26 2021 -0400
+
+    Enabling force feedback on the haptic device
+
+[33mcommit 5cf018a04a88c050830df3b398535cde1c461c95[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Thu Jul 15 17:04:06 2021 -0400
+
+    Changed names of afObjects to lower case and added a static camera frame
+
+[33mcommit 0b43a2cc4e2b7ee818160ec358fc0ea2d917923e[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Thu Jul 15 16:16:56 2021 -0400
+
+    The drill's initial pose is now set via the ADF.
+
+[33mcommit 9b17db8b544bd3b4306a7692ba0c99e058f66974[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Thu Jul 15 12:52:55 2021 -0400
+
+    Adding a burr tip sphere that is always visualized. The goal/proxy sphere view can be toggled
+
+[33mcommit 8bf221b1778db7c656c0b492f512926300348bae[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Thu Jul 15 12:15:14 2021 -0400
+
+    Tweaks to the drillPosUpdate method
+
+[33mcommit 89559728ca5d950345f8d79457f7a3e203c85ea0[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Thu Jul 15 01:42:10 2021 -0400
+
+    Major cleanup of algorithms and code.
+
+[33mcommit c1e6acf45e828ebc63e718ef3dc7f351a25fb551[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Wed Jul 14 13:29:12 2021 -0400
+
+    Increasing font resolution
+
+[33mcommit 54eea354e7ddb8382bbc925e41662b9b58d26066[m
+Merge: d5d18b0 d1118a6
+Author: Adnan Munawar <adnanmunawar@users.noreply.github.com>
+Date:   Wed Jul 14 12:58:02 2021 -0400
+
+    Merge pull request #1 from pkunjam/master
+    
+    Updated Plugin
+
+[33mcommit d1118a60e31af38a03ba4b894979cdf847e472e9[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Wed Jul 14 12:55:04 2021 -0400
+
+    Stop tracking .idea folder and updated .gitignore
+
+[33mcommit 7119d9672c3811882b72a92d7dd60ce0ac0e9d14[m
+Merge: b8e907b 64f0563
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Wed Jul 14 12:47:51 2021 -0400
+
+    Merge branch 'demo'
+
+[33mcommit 64f0563c1a937314c31a0ce19ac78dff25d8c8d4[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Wed Jul 14 12:47:24 2021 -0400
+
+    Removing explicit references to g_toolx Ptrs
+
+[33mcommit b8e907b28200d239836c04006a757cc1271d1e61[m
+Merge: 3d652a9 e83342c
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Wed Jul 14 12:45:48 2021 -0400
+
+    Merge branch 'demo'
+
+[33mcommit e83342c25d5a7dc4da8ea7db76d6e859fe8a21c4[m
+Author: Punit Kunjam <pkunjam1@jhu.edu>
+Date:   Wed Jul 14 20:24:14 2021 +0530
+
+    Clean-up and adding documentation in code
+
+[33mcommit 3d652a97ad5c3bbba2cc2c9025f25c186710877f[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Tue Jul 13 18:44:33 2021 -0400
+
+    Adding prepross. shaders folder
+
+[33mcommit 7f8bf56a3da5232c78a13e669948ff2649c2e2e1[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Tue Jul 13 16:19:10 2021 -0400
+
+    Changed tip color and changed volumes rotation
+
+[33mcommit 69d8f77ee2c0d877480d8294d6b2a34946364db0[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Mon Jul 12 17:39:34 2021 -0400
+
+    Added lower res volume + Setting the drill tip goal instead of proxy to show up + re-enabled warning labels
+
+[33mcommit f4ff3bb9c46e8e7a7dc4258eb0fae80aac3baba7[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Mon Jul 12 16:45:39 2021 -0400
+
+    Cleaning up everything for better integration with AMBF.
+
+[33mcommit 837ce799124a89a018739175d90e0f094824736a[m
+Merge: acd63bf 998989c
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Wed Jul 7 18:17:40 2021 -0400
+
+    Merge remote-tracking branch 'origin/master'
+
+[33mcommit acd63bfa4ca8badd809f6ff27c1c16d2318b5a01[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Wed Jul 7 18:17:26 2021 -0400
+
+    Move with CTRL + WASD and increased movement scale
+
+[33mcommit 998989c8c3a18643bdf8aa1af7dbf5b74e8fd35f[m
+Author: Nimesh Nagururu <nnagururu@gmail.com>
+Date:   Tue Jul 6 16:05:34 2021 -0400
+
+    changing back keyboard controls for drill roation
+
+[33mcommit 16b6d4bd7dc215bbe6d1d37e19abba9d971af8fe[m
+Author: Nimesh Nagururu <nnagururu@gmail.com>
+Date:   Tue Jul 6 15:59:40 2021 -0400
+
+    updating volume to anatomic position
+
+[33mcommit 01de4e9e36766bc54f8b8f75cf1ba456a4684b21[m
+Author: Nimesh Nagururu <nnagururu@gmail.com>
+Date:   Thu Jul 1 00:55:04 2021 -0400
+
+    making drill burr (goal sphere) hidden
+
+[33mcommit bf1e10e203ef3ba11195c3fcaeaea1292364104b[m
+Author: nnagururu <61888209+nnagururu@users.noreply.github.com>
+Date:   Mon Jun 28 18:50:17 2021 -0400
+
+    Update README.md
+    
+    Updating count in code for plugin launch
+
+[33mcommit 21fc6ecf7f2e183fc46370eb4a7697033c6264d0[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Mon Jun 28 18:32:11 2021 -0400
+
+    Hid the labels and names the drill and the drill tip
+
+[33mcommit bed7a82d83bdd0f94087291bf23a232881ec0038[m
+Author: Punit Kunjam <punit17100@iiitnr.edu.in>
+Date:   Tue Jun 29 00:51:42 2021 +0530
+
+    Warning panel logic fixed
+
+[33mcommit 12d838a07f43785a3e9bc7d84ec4eca05dd7b52e[m
+Author: Nimesh Nagururu <nnagururu@gmail.com>
+Date:   Sun Jun 27 18:26:54 2021 -0400
+
+    updates to allow preprocessing of volumetric
+
+[33mcommit d5efbe2ba38528f005317afb11224061176edadc[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Sun Jun 27 15:54:59 2021 -0400
+
+    Added drill mesh, updated cpp and readme
+
+[33mcommit eda88d75680c36d91609501829e9eb85bb769b9b[m
+Merge: 553eb01 d5d18b0
+Author: Adnan Munawar <adnanmunawar@users.noreply.github.com>
+Date:   Sat Jun 26 14:30:36 2021 -0400
+
+    Merge branch 'adnanmunawar:master' into master
+
+[33mcommit d5d18b0699983c5cf4db525f80e7d49748d15766[m
+Author: nnagururu <61888209+nnagururu@users.noreply.github.com>
+Date:   Sat Jun 26 10:10:15 2021 -0400
+
+    Update README.md
+
+[33mcommit 553eb01b7b7e7f60c33b0679f83002be49974f81[m
+Author: Punit Kunjam <punit17100@iiitnr.edu.in>
+Date:   Sat Jun 26 13:19:58 2021 +0530
+
+    Integration from drilling simulator to volumetric plugin completed except warning panel logic
+
+[33mcommit 1c7b281579ed2b28a7c69a6709ebd26e27d8d928[m
+Merge: 21ab0a9 ce42c48
+Author: Punit Kunjam <punit17100@iiitnr.edu.in>
+Date:   Tue Jun 22 00:38:18 2021 +0530
+
+    Merge branch 'master' of https://github.com/pkunjam/volumetric_drilling
+
+[33mcommit 21ab0a9ccd932b3ce06d5d42fcf29c5bf8883386[m
+Author: Punit Kunjam <punit17100@iiitnr.edu.in>
+Date:   Tue Jun 22 00:37:35 2021 +0530
+
+    importing drill mesh and setting up the dimensions
+
+[33mcommit ce42c48daa3737648e0a2a5d71980ae854ebf9f9[m
+Author: Adnan Munawar <adnanmunawar@users.noreply.github.com>
+Date:   Fri Jun 18 16:26:46 2021 -0400
+
+    Update README.md
+
+[33mcommit 7cc2cd36fd6aceb960f44af5e741198b241770c4[m
+Author: Adnan Munawar <adnanmunawar@users.noreply.github.com>
+Date:   Thu Jun 17 14:00:43 2021 -0400
+
+    Update README.md
+
+[33mcommit 5c3fbc61f5db8b163a002e260f4ec6dc9963143a[m
+Author: Adnan Munawar <adnanmunawar@users.noreply.github.com>
+Date:   Thu Jun 17 13:52:16 2021 -0400
+
+    Update README.md
+
+[33mcommit 190d8d035e9dc8916d27ac9df67d62df43cb055b[m
+Author: Adnan Munawar <adnan.munawar@live.com>
+Date:   Thu Jun 17 13:48:52 2021 -0400
+
+    First commit

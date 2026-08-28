@@ -104,6 +104,9 @@ public:
     // cycle between drill types
     void cycleDrillTypes();
 
+    // Select drill by physical burr diameter in mm (1, 2, 4, or 6).
+    bool setDrillSizeMm(int burrSizeMm);
+
     void showOnlyActive();
 
     bool getOverrideControl(){return m_overrideControl;}
@@ -114,6 +117,15 @@ public:
     void updatePoseFromCursors(void);
 
     void reset();
+
+    // Teleport the drill into view, outside the volume AABB. Returns false if skipped.
+    bool snapToCameraView(const cVector3d& volumeOrigin,
+                          const cVector3d& volumeDims,
+                          const cTransform& volumePose);
+
+    void beginVolumeContactSuppression(int ticks = 10);
+    bool isVolumeContactSuppressed() const { return m_suppressVolumeContact; }
+    void tickVolumeContactSuppression(bool anyCursorInContact);
 
     // a haptic device handler
     cHapticDeviceHandler* m_deviceHandler;
@@ -198,6 +210,9 @@ public:
     afCameraPtr m_mainCamera;
 
     CameraPanelManager* m_panelManager;
+
+    bool m_suppressVolumeContact = false;
+    int m_suppressVolumeContactTicks = 0;
 };
 
 #endif

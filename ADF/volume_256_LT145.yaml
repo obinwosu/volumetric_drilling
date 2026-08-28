@@ -9,6 +9,7 @@ namespace: /ambf/env/
 
 VOLUME mastoidectomy_volume_low:
   name: mastoidectomy_volume_low
+  laterality: left
   location:
     position: {x: -6.040592783505154, y: 0.0, z: 0.0}  # placed 745mm away from camera given 1AU = 0.049664m
     # orientation: {r: -1.57079, p: 0.0, y: 0}
