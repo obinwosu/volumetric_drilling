@@ -1,151 +1,415 @@
 from PyQt5 import QtWidgets, uic
 from PyQt5.QtGui import QPixmap
 from PyQt5.QtCore import Qt, QProcess
-from PyQt5.QtWidgets import QFormLayout, QGroupBox, QPushButton, QFileDialog
+from PyQt5.QtWidgets import QVBoxLayout, QButtonGroup, QFileDialog, QInputDialog, QMessageBox
 import sys
 from study_manager import StudyManager, RecordOptions
 from gui_setup import GUIConfiguration
+from user_profiles import UserProfileStore, DEFAULT_BURR_MM, VALID_BURR_SIZES
 import datetime
 from enum import Enum
 import json
+import pathlib
+import yaml
 
 
 class DialogType(Enum):
-    FILE=0
-    FOLDER=1
+    FILE = 0
+    FOLDER = 1
+
+
+def read_adf_laterality(adf_path):
+    """Read laterality from anatomy ADF if present."""
+    try:
+        with open(adf_path, "r") as f:
+            data = yaml.safe_load(f)
+    except Exception:
+        return None
+    if not isinstance(data, dict):
+        return None
+    # Prefer explicit key on volume block(s).
+    for key, val in data.items():
+        if isinstance(val, dict) and "laterality" in val:
+            lat = str(val["laterality"]).strip().lower()
+            if lat in ("left", "right"):
+                return lat
+    if "laterality" in data:
+        lat = str(data["laterality"]).strip().lower()
+        if lat in ("left", "right"):
+            return lat
+    return None
+
+
+MIDNIGHT_OCEAN_STYLE = """
+QWidget {
+    background-color: #0B1C2C;
+    color: #E6EEF5;
+    font-size: 13px;
+}
+QTabWidget::pane {
+    border: 1px solid #1E3A4F;
+    background-color: #0B1C2C;
+}
+QTabBar::tab {
+    background-color: #12283A;
+    color: #9BB0C3;
+    padding: 8px 16px;
+    border: 1px solid #1E3A4F;
+    border-bottom: none;
+    margin-right: 2px;
+}
+QTabBar::tab:selected {
+    background-color: #1E3A4F;
+    color: #E6EEF5;
+}
+QGroupBox {
+    background-color: #12283A;
+    border: 1px solid #1E3A4F;
+    border-radius: 6px;
+    margin-top: 12px;
+    padding-top: 10px;
+    font-weight: bold;
+}
+QGroupBox::title {
+    subcontrol-origin: margin;
+    left: 10px;
+    padding: 0 6px;
+    color: #9BB0C3;
+}
+QLabel {
+    background-color: transparent;
+    color: #E6EEF5;
+}
+QScrollArea, QAbstractScrollArea {
+    background-color: #0F2433;
+    border: 1px solid #1E3A4F;
+}
+QRadioButton, QCheckBox {
+    background-color: transparent;
+    color: #E6EEF5;
+    spacing: 8px;
+}
+QRadioButton::indicator, QCheckBox::indicator {
+    width: 16px;
+    height: 16px;
+    border: 1px solid #1E3A4F;
+    border-radius: 3px;
+    background-color: #0F2433;
+}
+QRadioButton::indicator:checked, QCheckBox::indicator:checked {
+    background-color: #2F8FBF;
+    border-color: #2F8FBF;
+}
+QCheckBox[loggingActive="true"] {
+    color: #F0A8A8;
+    font-weight: bold;
+}
+QCheckBox[loggingActive="true"]::indicator:checked {
+    background-color: #C45C5C;
+    border-color: #C45C5C;
+}
+QComboBox, QTextEdit, QPlainTextEdit, QLineEdit {
+    background-color: #0F2433;
+    color: #E6EEF5;
+    border: 1px solid #1E3A4F;
+    border-radius: 4px;
+    padding: 4px;
+    selection-background-color: #2F8FBF;
+}
+QComboBox:focus, QTextEdit:focus, QPlainTextEdit:focus, QLineEdit:focus {
+    border: 1px solid #2F8FBF;
+}
+QComboBox::drop-down {
+    border: none;
+    width: 24px;
+}
+QComboBox QAbstractItemView {
+    background-color: #0F2433;
+    color: #E6EEF5;
+    selection-background-color: #2F8FBF;
+    border: 1px solid #1E3A4F;
+}
+QPushButton {
+    background-color: #1E3A4F;
+    color: #E6EEF5;
+    border: 1px solid #2F8FBF;
+    border-radius: 4px;
+    padding: 6px 12px;
+}
+QPushButton:hover {
+    background-color: #2A4F68;
+}
+QPushButton:pressed {
+    background-color: #163042;
+}
+QPushButton#button_start_simulation {
+    background-color: #1F6F8B;
+    color: #E6EEF5;
+    border: 1px solid #2F8FBF;
+    font-size: 16px;
+    font-weight: bold;
+}
+QPushButton#button_start_simulation:hover {
+    background-color: #2589A8;
+}
+QPushButton#button_start_simulation[simRunning="true"] {
+    background-color: #C45C5C;
+    border-color: #E08080;
+}
+QPushButton#button_start_simulation[simRunning="true"]:hover {
+    background-color: #D46A6A;
+}
+QMessageBox, QInputDialog {
+    background-color: #12283A;
+    color: #E6EEF5;
+}
+"""
 
 
 class Ui(QtWidgets.QWidget):
     def __init__(self):
         super(Ui, self).__init__()
-        uic.loadUi('layout.ui', self)
+        uic.loadUi("layout.ui", self)
+        self.setStyleSheet(MIDNIGHT_OCEAN_STYLE)
 
-        self.gui_configuration = GUIConfiguration('gui_setup.yaml')
-        self.study_manager = StudyManager(self.gui_configuration.ambf_executable.get(),
-                                          self.gui_configuration.pupil_executable.get(),
-                                          self.gui_configuration.recording_script.get())
-        self.active_volume_adf = ''
-        self.active_volume_name = ''
+        self.gui_configuration = GUIConfiguration("gui_setup.yaml")
+        self.study_manager = StudyManager(
+            self.gui_configuration.ambf_executable.get(),
+            self.gui_configuration.pupil_executable.get(),
+            self.gui_configuration.recording_script.get(),
+        )
+        self.profile_store = UserProfileStore()
+        self.active_volume_adf = ""
+        self.active_volume_name = ""
+        self.active_volume_info = None
         self.record_options = RecordOptions()
+        self._loading_profile = False
+        self._updating_log_checkbox = False
 
-        # Setup the grid layout for different volumes
-        self.scroll_area = self.findChild(QtWidgets.QScrollArea, 'scrollArea')
-        formLayout = QFormLayout()
-        groupBox = QGroupBox('Anatomies')
-        for i in range(len(self.gui_configuration.volumes_info)):
-            vinfo = self.gui_configuration.volumes_info[i]
-            radio_button = QtWidgets.QRadioButton(vinfo.name)
-            min_height = 300
-            # radio_button.setMinimumHeight(min_height)
-            # radio_button.setGeometry(200, 150, 100, 40)
-            radio_button.volume_name = vinfo.name
-            radio_button.volume_adf = str(vinfo.adf_path)
-            radio_button.toggled.connect(self.radio_button_volume_selection)
-            icon_path_str = str(vinfo.icon_path)
-            print(icon_path_str)
-            pixmap = QPixmap(icon_path_str)
-            label = QtWidgets.QLabel(self)
-            label.resize(150, 350)
-            # label.setMinimumHeight(min_height)
-            label.setPixmap(pixmap.scaled(label.width(), label.height(), Qt.KeepAspectRatio))
-            formLayout.addRow(radio_button, label)
+        # --- Anatomy list + preview ---
+        self.scroll_area = self.findChild(QtWidgets.QScrollArea, "scrollArea")
+        self.label_preview_icon = self.findChild(QtWidgets.QLabel, "label_preview_icon")
+        self.label_preview_description = self.findChild(QtWidgets.QLabel, "label_preview_description")
+        self.label_preview_laterality = self.findChild(QtWidgets.QLabel, "label_preview_laterality")
+
+        self.anatomy_button_group = QButtonGroup(self)
+        anatomy_container = QtWidgets.QWidget()
+        anatomy_layout = QVBoxLayout(anatomy_container)
+        anatomy_layout.setAlignment(Qt.AlignTop)
+        for i, vinfo in enumerate(self.gui_configuration.volumes_info):
+            radio = QtWidgets.QRadioButton(vinfo.name)
+            radio.volume_name = vinfo.name
+            radio.volume_adf = str(vinfo.adf_path)
+            radio.volume_info = vinfo
+            radio.toggled.connect(self.radio_button_volume_selection)
+            self.anatomy_button_group.addButton(radio)
+            anatomy_layout.addWidget(radio)
             if i == 0:
-                radio_button.setChecked(True)
-        groupBox.setLayout(formLayout)
-        self.scroll_area.setWidget(groupBox)
+                radio.setChecked(True)
+        anatomy_layout.addStretch(1)
+        self.scroll_area.setWidget(anatomy_container)
         self.scroll_area.setWidgetResizable(True)
 
-        self.button_start_simulation = self.findChild(QtWidgets.QPushButton, 'button_start_simulation')
-        self.button_start_simulation.setStyleSheet("background-color: GREEN")
+        # --- Burr radios ---
+        self.radio_burr_1 = self.findChild(QtWidgets.QRadioButton, "radio_burr_1")
+        self.radio_burr_2 = self.findChild(QtWidgets.QRadioButton, "radio_burr_2")
+        self.radio_burr_4 = self.findChild(QtWidgets.QRadioButton, "radio_burr_4")
+        self.radio_burr_6 = self.findChild(QtWidgets.QRadioButton, "radio_burr_6")
+        self.burr_button_group = QButtonGroup(self)
+        for btn in (self.radio_burr_1, self.radio_burr_2, self.radio_burr_4, self.radio_burr_6):
+            self.burr_button_group.addButton(btn)
+        self.radio_burr_1.burr_mm = 1
+        self.radio_burr_2.burr_mm = 2
+        self.radio_burr_4.burr_mm = 4
+        self.radio_burr_6.burr_mm = 6
+        self.set_starting_burr_mm(DEFAULT_BURR_MM)
+
+        # --- Profiles ---
+        self.combo_user_profile = self.findChild(QtWidgets.QComboBox, "combo_user_profile")
+        self.button_new_profile = self.findChild(QtWidgets.QPushButton, "button_new_profile")
+        self.button_save_profile = self.findChild(QtWidgets.QPushButton, "button_save_profile")
+        self.button_new_profile.clicked.connect(self.pressed_new_profile)
+        self.button_save_profile.clicked.connect(self.pressed_save_profile)
+        self.combo_user_profile.currentIndexChanged.connect(self.profile_selection_changed)
+        self.reload_profiles_combo()
+
+        # --- Launch / recording ---
+        self.button_start_simulation = self.findChild(QtWidgets.QPushButton, "button_start_simulation")
+        self.button_start_simulation.setProperty("simRunning", False)
         self.button_start_simulation.clicked.connect(self.pressed_start_simulation)
 
-        self.button_launch_vr = self.findChild(QtWidgets.QPushButton, 'button_launch_vr')
+        self.check_stream_stereo = self.findChild(QtWidgets.QCheckBox, "check_stream_stereo")
+        self.check_stream_depth = self.findChild(QtWidgets.QCheckBox, "check_stream_depth")
+        self.check_video_record = self.findChild(QtWidgets.QCheckBox, "check_video_record")
+        self.check_pupil_capture = self.findChild(QtWidgets.QCheckBox, "check_pupil_capture")
+        self.check_pupil_capture.toggled.connect(self.pupil_capture_toggled)
 
-        self.button_stream_stereo = self.findChild(QtWidgets.QPushButton, 'button_stream_stereo')
+        self.check_log_study_data = self.findChild(QtWidgets.QCheckBox, "check_log_study_data")
+        self.check_log_study_data.setProperty("loggingActive", False)
+        self.check_log_study_data.toggled.connect(self.log_study_data_toggled)
 
-        self.button_stream_depth = self.findChild(QtWidgets.QPushButton, 'button_stream_depth')
-
-        self.button_video_record = self.findChild(QtWidgets.QPushButton, 'button_video_record') # for video recording the study
-
-        self.button_pupil_service = self.findChild(QtWidgets.QPushButton, 'button_pupil_capture')
-        self.button_pupil_service.clicked.connect(self.pressed_pupil_service)
-
-        self.button_reset_drill = self.findChild(QtWidgets.QPushButton, 'button_reset_drill')
+        # --- Advanced controls ---
+        self.button_reset_drill = self.findChild(QtWidgets.QPushButton, "button_reset_drill")
         self.button_reset_drill.clicked.connect(self.study_manager.reset_drill)
-
-        self.button_reset_volume = self.findChild(QtWidgets.QPushButton, 'button_reset_volume')
+        self.button_reset_volume = self.findChild(QtWidgets.QPushButton, "button_reset_volume")
         self.button_reset_volume.clicked.connect(self.study_manager.reset_volume)
-
-        self.button_toggle_shadows = self.findChild(QtWidgets.QPushButton, 'button_toggle_shadows')
+        self.button_toggle_shadows = self.findChild(QtWidgets.QPushButton, "button_toggle_shadows")
         self.button_toggle_shadows.clicked.connect(self.study_manager.toggle_shadows)
-
-        self.button_toggle_vol_smooth = self.findChild(QtWidgets.QPushButton, 'button_toggle_vol_smooth')
+        self.button_toggle_vol_smooth = self.findChild(QtWidgets.QPushButton, "button_toggle_vol_smooth")
         self.button_toggle_vol_smooth.clicked.connect(self.study_manager.toggle_volume_smoothening)
 
-        self.button_record_study = self.findChild(QtWidgets.QPushButton, 'button_record_study')
-        self.button_record_study.clicked.connect(self.pressed_record_study)
-        self.button_record_study.setStyleSheet("background-color: GREEN")
-
-        self.text_participant_name = self.findChild(QtWidgets.QTextEdit, 'textEdit_participant_name')
-        self.recording_button = self.findChild(QtWidgets.QPushButton, 'button_record_study')
-
-        self.textEdit_info = self.findChild(QtWidgets.QPlainTextEdit, 'textEdit_info')
-
-        self.textEdit_debug = self.findChild(QtWidgets.QPlainTextEdit, 'textEdit_debug')
+        self.textEdit_info = self.findChild(QtWidgets.QPlainTextEdit, "textEdit_info")
+        self.textEdit_debug = self.findChild(QtWidgets.QPlainTextEdit, "textEdit_debug")
 
         self.gui_param_dialogs = {}
-        self.connect_gui_param_to_dialog('ambf_executable', self.gui_configuration.ambf_executable.get_id(), DialogType.FILE)
-        self.connect_gui_param_to_dialog('pupil_capture_executable', self.gui_configuration.pupil_executable.get_id(), DialogType.FILE)
-        self.connect_gui_param_to_dialog('launch_file', self.gui_configuration.launch_file.get_id(), DialogType.FILE)
-        self.connect_gui_param_to_dialog('recording_script_executable', self.gui_configuration.recording_script.get_id(), DialogType.FILE)
-        self.connect_gui_param_to_dialog('recording_base_path', self.gui_configuration.recording_base_path.get_id(), DialogType.FOLDER)
-        self.connect_gui_param_to_dialog('footpedal_device', self.gui_configuration.footpedal_device.get_id(), DialogType.FILE)
+        self.connect_gui_param_to_dialog(
+            "ambf_executable", self.gui_configuration.ambf_executable.get_id(), DialogType.FILE
+        )
+        self.connect_gui_param_to_dialog(
+            "pupil_capture_executable", self.gui_configuration.pupil_executable.get_id(), DialogType.FILE
+        )
+        self.connect_gui_param_to_dialog(
+            "launch_file", self.gui_configuration.launch_file.get_id(), DialogType.FILE
+        )
+        self.connect_gui_param_to_dialog(
+            "recording_script_executable", self.gui_configuration.recording_script.get_id(), DialogType.FILE
+        )
+        self.connect_gui_param_to_dialog(
+            "recording_base_path", self.gui_configuration.recording_base_path.get_id(), DialogType.FOLDER
+        )
+        self.connect_gui_param_to_dialog(
+            "footpedal_device", self.gui_configuration.footpedal_device.get_id(), DialogType.FILE
+        )
 
-        self.button_save_configuration = self.findChild(QtWidgets.QPushButton, 'pushButton_save_configuration')
+        self.button_save_configuration = self.findChild(QtWidgets.QPushButton, "pushButton_save_configuration")
         self.button_save_configuration.clicked.connect(self.save_configuration)
-
-        self.button_reload_configuration = self.findChild(QtWidgets.QPushButton, 'pushButton_reload_configuration')
+        self.button_reload_configuration = self.findChild(QtWidgets.QPushButton, "pushButton_reload_configuration")
         self.button_reload_configuration.clicked.connect(self.reload_configuration)
 
         self._recording_study = False
-
         self._ambf_process = QProcess()
         self._ambf_process.readyReadStandardOutput.connect(self.handle_stdout)
         self._ambf_process.readyReadStandardError.connect(self.handle_stderr)
         self._ambf_process.finished.connect(self._simulation_closed)
         self._pupil_process = QProcess()
         self._recording_process = QProcess()
-        
         self._current_args = []
 
+        self.place_on_pc_monitor(0)
         self.show()
 
+    def place_on_pc_monitor(self, screen_index=0):
+        """Move the study GUI onto a normal PC monitor, not the VR headset display."""
+        screens = QtWidgets.QApplication.screens()
+        if not screens:
+            return
+        idx = min(max(screen_index, 0), len(screens) - 1)
+        geo = screens[idx].availableGeometry()
+        self.adjustSize()
+        x = geo.x() + max(40, (geo.width() - self.width()) // 4)
+        y = geo.y() + max(40, (geo.height() - self.height()) // 4)
+        self.move(x, y)
+        print(
+            f"Study GUI placed on screen {idx}: {screens[idx].name()} "
+            f"at ({x}, {y}) within {geo.width()}x{geo.height()}"
+        )
+
+    # ---- Profiles ----
+    def reload_profiles_combo(self, select_name=None):
+        self._loading_profile = True
+        self.combo_user_profile.clear()
+        self.combo_user_profile.addItem("(select user)", None)
+        profiles = self.profile_store.list_profiles()
+        selected_idx = 0
+        for i, profile in enumerate(profiles, start=1):
+            self.combo_user_profile.addItem(profile.name, profile)
+            if select_name and profile.name == select_name:
+                selected_idx = i
+        self.combo_user_profile.setCurrentIndex(selected_idx)
+        self._loading_profile = False
+        if selected_idx > 0:
+            self.profile_selection_changed(selected_idx)
+
+    def current_profile(self):
+        return self.combo_user_profile.currentData()
+
+    def active_participant_name(self):
+        profile = self.current_profile()
+        return profile.name.strip() if profile else ""
+
+    def profile_selection_changed(self, index):
+        if self._loading_profile:
+            return
+        profile = self.combo_user_profile.itemData(index)
+        if profile is None:
+            return
+        self.set_starting_burr_mm(profile.starting_burr_mm)
+        self.print_info(f"Loaded profile '{profile.name}' (burr {profile.starting_burr_mm} mm)")
+
+    def pressed_new_profile(self):
+        name, ok = QInputDialog.getText(self, "New User Profile", "Participant / user name:")
+        if not ok or not name.strip():
+            return
+        try:
+            profile = self.profile_store.create(name.strip(), self.get_starting_burr_mm())
+        except Exception as exc:
+            QMessageBox.warning(self, "Profile Error", str(exc))
+            return
+        self.reload_profiles_combo(select_name=profile.name)
+        self.print_info(f"Created profile '{profile.name}'")
+
+    def pressed_save_profile(self):
+        profile = self.current_profile()
+        if profile is None:
+            self.print_info("ERROR! Select or create a user profile first")
+            return
+        profile.starting_burr_mm = self.get_starting_burr_mm()
+        self.profile_store.save(profile)
+        self.print_info(
+            f"Saved profile '{profile.name}' (burr {profile.starting_burr_mm} mm)"
+        )
+
+    # ---- Burr ----
+    def set_starting_burr_mm(self, mm):
+        if mm not in VALID_BURR_SIZES:
+            mm = DEFAULT_BURR_MM
+        for btn in (self.radio_burr_1, self.radio_burr_2, self.radio_burr_4, self.radio_burr_6):
+            if btn.burr_mm == mm:
+                btn.setChecked(True)
+                return
+
+    def get_starting_burr_mm(self):
+        for btn in (self.radio_burr_1, self.radio_burr_2, self.radio_burr_4, self.radio_burr_6):
+            if btn.isChecked():
+                return btn.burr_mm
+        return DEFAULT_BURR_MM
+
+    # ---- Config dialogs ----
     def connect_gui_param_to_dialog(self, name, param_id, dialog_type: DialogType):
-        exec_file_text_edit = self.findChild(QtWidgets.QTextEdit, 'textEdit_' + name)
-        exec_file_btn = self.findChild(QtWidgets.QPushButton, 'pushButton_' + name)
+        exec_file_text_edit = self.findChild(QtWidgets.QTextEdit, "textEdit_" + name)
+        exec_file_btn = self.findChild(QtWidgets.QPushButton, "pushButton_" + name)
         if dialog_type == DialogType.FILE:
-            exec_file_btn.clicked.connect(
-                lambda: self.file_dialog(exec_file_text_edit, param_id))
+            exec_file_btn.clicked.connect(lambda: self.file_dialog(exec_file_text_edit, param_id))
         elif dialog_type == DialogType.FOLDER:
-            exec_file_btn.clicked.connect(
-                lambda: self.folder_dialog(exec_file_text_edit, param_id))
+            exec_file_btn.clicked.connect(lambda: self.folder_dialog(exec_file_text_edit, param_id))
 
         exec_file_text_edit.setText(self.gui_configuration.params[param_id].get_as_str())
         self.gui_param_dialogs[param_id] = exec_file_text_edit
         return exec_file_text_edit
 
     def file_dialog(self, text_edit, param_id):
-        file , check = QFileDialog.getOpenFileName(None, "QFileDialog.getOpenFileName()",
-            "", "All Files (*);;Python Files (*.py);;Text Files (*.txt)")
+        file, check = QFileDialog.getOpenFileName(
+            None,
+            "QFileDialog.getOpenFileName()",
+            "",
+            "All Files (*);;Python Files (*.py);;Text Files (*.txt)",
+        )
         if check:
-            print(file)
             self.gui_configuration.params[param_id].set(file)
             text_edit.setText(file)
 
     def folder_dialog(self, text_edit, param_id):
-        folder = QFileDialog.getExistingDirectory(None, "QFileDialog.getExistingDirectory()",
-            "",)
-        print(folder)
+        folder = QFileDialog.getExistingDirectory(None, "QFileDialog.getExistingDirectory()", "")
         self.gui_configuration.params[param_id].set(folder)
         text_edit.setText(folder)
 
@@ -153,210 +417,250 @@ class Ui(QtWidgets.QWidget):
         for param_id, text_edit in self.gui_param_dialogs.items():
             value = text_edit.toPlainText().strip()
             self.gui_configuration.params[param_id].set(value)
-
         self.gui_configuration.save()
         self.print_info("Configuration saved")
 
     def reload_configuration(self):
-        print('Reloading Configuration')
+        print("Reloading Configuration")
         self.gui_configuration.reload()
         for k, v in self.gui_param_dialogs.items():
             v.setText(self.gui_configuration.params[k].get_as_str())
 
+    # ---- Simulation launch ----
     def pressed_start_simulation(self):
         if self._ambf_process.state() != QProcess.Running:
+            if not self.active_volume_adf:
+                self.print_info("ERROR! Select an anatomy before starting")
+                return
             self._current_args = []
-            launch_file_adf_indices = '0,7'
-            if self.button_stream_depth.isChecked():
-                launch_file_adf_indices = launch_file_adf_indices + ',4'
-            if self.button_stream_stereo.isChecked():
-                launch_file_adf_indices = launch_file_adf_indices + ',5'
-            if self.button_launch_vr.isChecked():
-                launch_file_adf_indices = launch_file_adf_indices + ',6'
-            args = ['--launch_file', str(self.gui_configuration.launch_file.get()), 
-                    '-l', launch_file_adf_indices, 
-                    '-a', self.active_volume_adf,
-                    '--plugins', '/home/amunawa2/catkin_ws/src/ambf_spacenav_plugin/build/libspacenav_plugin.so',
-                    # "--spf", '/home/nimesh/ambf_spacenav_plugin/example/spacenav_config.yaml', # commenting out to try other SpaceNav
-                    # "--spf", '/home/userstudy/catkin_ws/src/ambf_spacenav_plugin/example/spacenav_config.yaml',
-                    "--nt", "2",
-                    "--fp", str(self.gui_configuration.footpedal_device.get())]
+            # Always launch VR (ADF index 6). Base: drills(0) + gaze_marker(7).
+            launch_file_adf_indices = "0,7,6"
+            if self.check_stream_depth.isChecked():
+                launch_file_adf_indices = launch_file_adf_indices + ",4"
+            if self.check_stream_stereo.isChecked():
+                launch_file_adf_indices = launch_file_adf_indices + ",5"
+            args = [
+                "--launch_file",
+                str(self.gui_configuration.launch_file.get()),
+                "-l",
+                launch_file_adf_indices,
+                "-a",
+                self.active_volume_adf,
+                "--plugins",
+                "/home/amunawa2/catkin_ws/src/ambf_spacenav_plugin/build/libspacenav_plugin.so",
+                "--nt",
+                "2",
+                "--fp",
+                str(self.gui_configuration.footpedal_device.get()),
+                "--sb",
+                str(self.get_starting_burr_mm()),
+                "--anatomy_adf",
+                self.active_volume_adf,
+                "--session_user",
+                self.active_participant_name() or "(none)",
+                "--session_anatomy",
+                self.active_volume_name or "",
+            ]
             self._current_args = args
-            if self.button_video_record.isChecked(): # for video recording pluginF
-                # if self.is_ready_to_record(): # can't check if ready to record because simulator can't be running yet
-                self.add_plugin('/home/amunawa2/ambf_video_recording/build/libsimulator_video_recording.so')
-            # self._current_args = self.process_arg_list(self._current_args)
+            if self.check_video_record.isChecked():
+                self.add_plugin("/home/amunawa2/ambf_video_recording/build/libsimulator_video_recording.so")
+            if self.check_pupil_capture.isChecked() and self._pupil_process.state() != QProcess.Running:
+                self.start_pupil_capture()
             print("--fp", str(self.gui_configuration.footpedal_device.get()))
             print(f"Starting simulation with arguments: {self._current_args}")
-            # self.study_manager.start_simulation(args)
-            self._ambf_process.start(str(self.gui_configuration.ambf_executable.get()), self._current_args)
-            self.button_start_simulation.setText('Close Simulation')
-            self.button_start_simulation.setStyleSheet("background-color: RED")
+            self._ambf_process.start(
+                str(self.gui_configuration.ambf_executable.get()), self._current_args
+            )
+            self.button_start_simulation.setText("Close Simulation")
+            self._set_sim_running_style(True)
         else:
             if self._recording_study:
-                print("Must stop recording first!")
+                self.print_info("Must stop logging study data first!")
             else:
                 self._ambf_process.close()
 
-    def process_arg_list(self, input_list):
-        processed_list = []
-        
-        for item in input_list:
-            # Check if the item contains a comma
-            if ',' in item:
-                # Split the item by the first comma and add a comma to the start of the second element
-                part1, part2 = item.split(',', 1)
-                processed_list.append(part1)
-                processed_list.append(',' + part2)  # Keep the comma in the second part
-            else:
-                # If no comma, just add the item as is
-                processed_list.append(item)
-        
-        return processed_list
-
-    def update_arguments(self, new_args):
-        """Update the current arguments for the process."""
-        for key, value in new_args.items():
-            if key not in self._current_args:
-                self._current_args.append(key)
-            if value is not None:
-                self._current_args.append(value)
-
     def add_plugin(self, plugin_path):
-        if '--plugins' in self._current_args:
-            plugin_index = self._current_args.index('--plugins')
+        if "--plugins" in self._current_args:
+            plugin_index = self._current_args.index("--plugins")
             current_plugins = self._current_args[plugin_index + 1]
             if plugin_path not in current_plugins:
                 self._current_args[plugin_index + 1] += f",{plugin_path}"
         else:
-            self._current_args.extend(['--plugins', plugin_path])
-        
-        '''
-        # Restart the simulation with updated arguments
-        if self._ambf_process.state() == QProcess.Running:
-            self._ambf_process.terminate()
-            self._ambf_process.waitForFinished(5000)
-            self._ambf_process.start(str(self.gui_configuration.ambf_executable.get()), self._current_args)
-        '''
+            self._current_args.extend(["--plugins", plugin_path])
+
+    def _refresh_widget_style(self, widget):
+        style = widget.style()
+        style.unpolish(widget)
+        style.polish(widget)
+        widget.update()
+
+    def _set_sim_running_style(self, running):
+        self.button_start_simulation.setProperty("simRunning", running)
+        self._refresh_widget_style(self.button_start_simulation)
+
+    def _set_logging_active_style(self, active):
+        self.check_log_study_data.setProperty("loggingActive", active)
+        self._refresh_widget_style(self.check_log_study_data)
 
     def _simulation_closed(self):
-        self.button_start_simulation.setText('Start Simulation')
-        self.button_start_simulation.setStyleSheet("background-color: GREEN")
-        pass
+        if self._recording_study:
+            self._stop_study_logging(save_metadata=True)
+            self._updating_log_checkbox = True
+            self.check_log_study_data.setChecked(False)
+            self._updating_log_checkbox = False
+        self.button_start_simulation.setText("Start Simulation")
+        self._set_sim_running_style(False)
 
-    def pressed_pupil_service(self):
+    def pupil_capture_toggled(self, checked):
+        if checked and self._pupil_process.state() != QProcess.Running:
+            self.start_pupil_capture()
+
+    def start_pupil_capture(self):
         try:
             print("Launching ", self.gui_configuration.pupil_executable.get())
             self._pupil_process.start(str(self.gui_configuration.pupil_executable.get()))
+            self.print_info("Started Pupil Capture")
         except Exception as e:
-            self.print_info('ERROR! Cant launch Pupil Capture')
+            self.print_info("ERROR! Cant launch Pupil Capture")
             print(e)
+
+    def update_preview(self, vinfo):
+        if vinfo is None:
+            self.label_preview_icon.setText("No preview")
+            self.label_preview_icon.setPixmap(QPixmap())
+            self.label_preview_description.setText("")
+            self.label_preview_laterality.setText("Laterality: —")
+            return
+        pixmap = QPixmap(str(vinfo.icon_path))
+        if not pixmap.isNull():
+            self.label_preview_icon.setPixmap(
+                pixmap.scaled(
+                    self.label_preview_icon.width(),
+                    self.label_preview_icon.height(),
+                    Qt.KeepAspectRatio,
+                    Qt.SmoothTransformation,
+                )
+            )
+            self.label_preview_icon.setText("")
+        else:
+            self.label_preview_icon.setPixmap(QPixmap())
+            self.label_preview_icon.setText("(no icon)")
+        self.label_preview_description.setText(vinfo.description or "")
+        lat = read_adf_laterality(vinfo.adf_path)
+        if lat:
+            self.label_preview_laterality.setText(f"Laterality: {lat.upper()}")
+        else:
+            self.label_preview_laterality.setText("Laterality: unknown")
 
     def radio_button_volume_selection(self):
         button = self.sender()
         if button.isChecked():
-            self.print_info('Active Volume is ' + button.volume_name)
+            self.print_info("Active Volume is " + button.volume_name)
             self.active_volume_adf = button.volume_adf
             self.active_volume_name = button.volume_name
+            self.active_volume_info = getattr(button, "volume_info", None)
+            self.update_preview(self.active_volume_info)
 
     def is_ready_to_record(self):
         ready = True
-        if self.text_participant_name.toPlainText() == '':
-            self.print_info('ERROR! Please enter a participant name. Ignoring Record Request')
-            ready = ready & False
+        if self.active_participant_name() == "":
+            self.print_info("ERROR! Please select or create a user profile. Ignoring log request")
+            ready = False
         if self._ambf_process.state() != QProcess.Running:
-            self.print_info('ERROR! Please run simulation before recording. Ignoring Record Request!')
-            ready = ready & False
+            self.print_info("ERROR! Please run simulation before logging. Ignoring log request!")
+            ready = False
 
         if ready and self._pupil_process.state() != QProcess.Running:
-            self.print_info('WARNING! Pupil capture not initialized!')
+            self.print_info("WARNING! Pupil capture not initialized!")
             dlg = QtWidgets.QMessageBox(self)
             dlg.setStandardButtons(QtWidgets.QMessageBox.Ok | QtWidgets.QMessageBox.Cancel)
-            dlg.setText('Pupil capture not running. No pupil data will be recorded. OK?')
+            dlg.setText("Pupil capture not running. No pupil data will be recorded. OK?")
             button = dlg.exec()
-            if button == QtWidgets.QMessageBox.Ok:
-                ready = ready & True
-            elif button == QtWidgets.QMessageBox.Cancel:
-                ready = ready & False
+            if button == QtWidgets.QMessageBox.Cancel:
+                ready = False
 
-        self.print_info('INFO! Ready to record ? ' + str(ready))
+        self.print_info("INFO! Ready to log study data? " + str(ready))
         return ready
 
     def get_record_options(self):
         record_options = RecordOptions()
         base_path = str(self.gui_configuration.recording_base_path.get())
-        participant_name = '/' + self.text_participant_name.toPlainText().strip()
-        date_time = '/' + datetime.datetime.now().strftime("%Y-%m-%d_%H:%M:%S")
+        participant_name = "/" + self.active_participant_name()
+        date_time = "/" + datetime.datetime.now().strftime("%Y-%m-%d_%H:%M:%S")
         record_options.path = base_path + participant_name + date_time
         record_options.simulator_data = True
-
-        if self._pupil_process.state() == QProcess.Running:
-            record_options.pupil_data = True
-        else:
-            record_options.pupil_data = False
-
+        record_options.pupil_data = self._pupil_process.state() == QProcess.Running
         return record_options
 
     def save_metadata(self):
-        notes, ok = QtWidgets.QInputDialog.getMultiLineText(
-            self, 'Input Dialog', 'Enter notes:')
-
+        notes, ok = QtWidgets.QInputDialog.getMultiLineText(self, "Input Dialog", "Enter notes:")
         metadata = {
-                "participant_name": self.text_participant_name.toPlainText().strip(),
-                "volume_adf": self.active_volume_adf,
-                "volume_name": self.active_volume_name,
-                "notes": notes
-            }
-        
+            "participant_name": self.active_participant_name(),
+            "volume_adf": self.active_volume_adf,
+            "volume_name": self.active_volume_name,
+            "starting_burr_mm": self.get_starting_burr_mm(),
+            "notes": notes,
+        }
         metadata_path = self.record_options.path + "/metadata.json"
-
         with open(metadata_path, "w") as outfile:
-            json.dump(metadata, outfile, indent = 4)
-        
+            json.dump(metadata, outfile, indent=4)
 
-    def pressed_record_study(self):
-        if self._recording_study:
-            # self._recording_process.close()
-            # self.study_manager.stop_recording()
-            self.study_manager.stop_recording(self.record_options) # when tried to sync world_timestamps.npy generation
-            self._recording_study = False
+    def _start_study_logging(self):
+        self.record_options = self.get_record_options()
+        self.study_manager.start_recording(self.record_options)
+        self._recording_study = True
+        self._set_logging_active_style(True)
+        self.print_info("Study data logging started")
+
+    def _stop_study_logging(self, save_metadata=True):
+        if not self._recording_study:
+            return
+        self.study_manager.stop_recording(self.record_options)
+        self._recording_study = False
+        self._set_logging_active_style(False)
+        if save_metadata:
             self.save_metadata()
-            self.button_record_study.setText("Record Study")
-            self.button_record_study.setStyleSheet("background-color: GREEN")
-        else:
+        self.print_info("Study data logging stopped")
+
+    def log_study_data_toggled(self, checked):
+        if self._updating_log_checkbox:
+            return
+        if checked:
             if not self.is_ready_to_record():
-                return -1
-            self.record_options = self.get_record_options()
-            self.study_manager.start_recording(self.record_options)
-            self._recording_study = True
-            self.button_record_study.setText("STOP RECORDING")
-            self.button_record_study.setStyleSheet("background-color: RED")
+                self._updating_log_checkbox = True
+                self.check_log_study_data.setChecked(False)
+                self._updating_log_checkbox = False
+                return
+            self._start_study_logging()
+        else:
+            if self._recording_study:
+                self._stop_study_logging(save_metadata=True)
 
     def closeEvent(self, event):
-        self.print_info('Terminate Called')
+        self.print_info("Terminate Called")
+        if self._recording_study:
+            self._stop_study_logging(save_metadata=True)
         self._ambf_process.close()
         self._pupil_process.close()
         self.study_manager.close()
-        # self.study_manager.close(self.record_options) # when tried to sync world_timestamps.npy generation
-        print('GOOD BYE')
+        print("GOOD BYE")
 
     def get_time_as_str(self):
-        return '[' + datetime.datetime.now().strftime("%H:%M:%S") + '] - '
+        return "[" + datetime.datetime.now().strftime("%H:%M:%S") + "] - "
 
     def print_info(self, msg):
-        self.textEdit_info.insertPlainText(self.get_time_as_str() + msg + '\n')
+        self.textEdit_info.insertPlainText(self.get_time_as_str() + msg + "\n")
 
     def print_debug(self, msg):
         self.textEdit_debug.insertPlainText(self.get_time_as_str() + msg)
 
     def handle_stderr(self):
-        msg = bytes(self._ambf_process.readAllStandardError()).decode('utf-8')
+        msg = bytes(self._ambf_process.readAllStandardError()).decode("utf-8")
         self.print_debug(msg)
 
     def handle_stdout(self):
-        msg = bytes(self._ambf_process.readAllStandardOutput()).decode('utf-8')
+        msg = bytes(self._ambf_process.readAllStandardOutput()).decode("utf-8")
         self.print_debug(msg)
-
 
 
 app = QtWidgets.QApplication(sys.argv)
