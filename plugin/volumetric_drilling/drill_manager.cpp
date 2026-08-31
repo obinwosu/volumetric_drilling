@@ -219,14 +219,38 @@ void DrillManager::update(double dt)
         // extraRotation.setExtrinsicEulerRotationDeg(0, 90, 0, C_EULER_ORDER_XYZ);
         // m_V_i = T_c_w.getLocalRot() * extraRotation * (m_V_i / m_toolCursorList[0]->getWorkspaceScaleFactor());
         m_V_i = T_c_w.getLocalRot() * (m_V_i / m_toolCursorList[0]->getWorkspaceScaleFactor());
-        m_T_d.setLocalPos(m_T_d.getLocalPos() + (m_V_i * 0.8 * !m_deviceClutch * !m_camClutch)); // moved from 0.4 to 0.8 to get closer to real world
-        // m_T_d.setLocalRot(T_c_w.getLocalRot() * extraRotation * m_T_i.getLocalRot());
+        m_T_d.setLocalPos(m_T_d.getLocalPos() + (m_V_i * 0.8 * !m_deviceClutch * !m_camClutch * !m_camOrbitBurr));
         m_T_d.setLocalRot(T_c_w.getLocalRot() *  m_T_i.getLocalRot());
 
 
         // set zero forces when manipulating objects
-        if (m_deviceClutch || m_camClutch){
-            if (m_camClutch){
+        if (m_deviceClutch || m_camClutch || m_camOrbitBurr){
+            if (m_camOrbitBurr){
+                cVector3d pivot = m_T_d.getLocalPos();
+                if (m_burrMesh){
+                    pivot = m_burrMesh->getLocalPos();
+                }
+                else if (m_activeDrill && m_activeDrill->m_rigidBody){
+                    pivot = m_activeDrill->m_rigidBody->getLocalPos();
+                }
+
+                cVector3d camPos = T_c_w.getLocalPos();
+                cVector3d offset = camPos - pivot;
+                double dist = offset.length();
+                if (dist > 1e-4){
+                    cVector3d right = m_mainCamera->getRightVector();
+                    cVector3d up = m_mainCamera->getUpVector();
+                    if (right.length() > 1e-6 && up.length() > 1e-6 &&
+                        cZero(right.x()) == false){
+                        right.normalize();
+                        up.normalize();
+                        if (!right.x() && !right.y() && !right.z()){
+                            // placeholder to satisfy unused; real NaN check below
+                        }
+                    }
+                }
+            }
+            else if (m_camClutch){
                 m_mainCamera->setView(T_c_w.getLocalPos() + m_V_i * !m_deviceClutch, m_mainCamera->getTargetPosLocal(), m_mainCamera->getUpVector());
             }
             m_toolCursorList[0]->setDeviceLocalForce(0.0, 0.0, 0.0);

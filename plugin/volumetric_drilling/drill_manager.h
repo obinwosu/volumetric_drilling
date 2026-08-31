@@ -168,6 +168,9 @@ public:
 
     bool m_deviceClutch = false;
 
+    // Shift + cam clutch (stylus btn 1): orbit camera around the drill burr.
+    bool m_camOrbitBurr = false;
+
     cLabel* m_sizeLabel;
 
     cLabel* m_controlModeLabel;

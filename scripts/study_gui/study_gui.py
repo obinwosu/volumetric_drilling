@@ -1,5 +1,5 @@
 from PyQt5 import QtWidgets, uic
-from PyQt5.QtGui import QPixmap
+from PyQt5.QtGui import QPixmap, QFont
 from PyQt5.QtCore import Qt, QProcess
 from PyQt5.QtWidgets import QVBoxLayout, QButtonGroup, QFileDialog, QInputDialog, QMessageBox
 import sys
@@ -44,7 +44,7 @@ MIDNIGHT_OCEAN_STYLE = """
 QWidget {
     background-color: #0B1C2C;
     color: #E6EEF5;
-    font-size: 13px;
+    font-size: 18px;
 }
 QTabWidget::pane {
     border: 1px solid #1E3A4F;
@@ -53,7 +53,8 @@ QTabWidget::pane {
 QTabBar::tab {
     background-color: #12283A;
     color: #9BB0C3;
-    padding: 8px 16px;
+    padding: 12px 22px;
+    font-size: 18px;
     border: 1px solid #1E3A4F;
     border-bottom: none;
     margin-right: 2px;
@@ -66,15 +67,17 @@ QGroupBox {
     background-color: #12283A;
     border: 1px solid #1E3A4F;
     border-radius: 6px;
-    margin-top: 12px;
-    padding-top: 10px;
+    margin-top: 16px;
+    padding-top: 14px;
+    font-size: 18px;
     font-weight: bold;
 }
 QGroupBox::title {
     subcontrol-origin: margin;
     left: 10px;
-    padding: 0 6px;
+    padding: 0 8px;
     color: #9BB0C3;
+    font-size: 18px;
 }
 QLabel {
     background-color: transparent;
@@ -87,11 +90,12 @@ QScrollArea, QAbstractScrollArea {
 QRadioButton, QCheckBox {
     background-color: transparent;
     color: #E6EEF5;
-    spacing: 8px;
+    spacing: 10px;
+    font-size: 18px;
 }
 QRadioButton::indicator, QCheckBox::indicator {
-    width: 16px;
-    height: 16px;
+    width: 22px;
+    height: 22px;
     border: 1px solid #1E3A4F;
     border-radius: 3px;
     background-color: #0F2433;
@@ -113,15 +117,17 @@ QComboBox, QTextEdit, QPlainTextEdit, QLineEdit {
     color: #E6EEF5;
     border: 1px solid #1E3A4F;
     border-radius: 4px;
-    padding: 4px;
+    padding: 8px;
+    font-size: 18px;
     selection-background-color: #2F8FBF;
+    min-height: 28px;
 }
 QComboBox:focus, QTextEdit:focus, QPlainTextEdit:focus, QLineEdit:focus {
     border: 1px solid #2F8FBF;
 }
 QComboBox::drop-down {
     border: none;
-    width: 24px;
+    width: 32px;
 }
 QComboBox QAbstractItemView {
     background-color: #0F2433;
@@ -134,7 +140,9 @@ QPushButton {
     color: #E6EEF5;
     border: 1px solid #2F8FBF;
     border-radius: 4px;
-    padding: 6px 12px;
+    padding: 10px 18px;
+    font-size: 18px;
+    min-height: 36px;
 }
 QPushButton:hover {
     background-color: #2A4F68;
@@ -146,8 +154,9 @@ QPushButton#button_start_simulation {
     background-color: #1F6F8B;
     color: #E6EEF5;
     border: 1px solid #2F8FBF;
-    font-size: 16px;
+    font-size: 22px;
     font-weight: bold;
+    min-height: 72px;
 }
 QPushButton#button_start_simulation:hover {
     background-color: #2589A8;
@@ -305,9 +314,11 @@ class Ui(QtWidgets.QWidget):
             return
         idx = min(max(screen_index, 0), len(screens) - 1)
         geo = screens[idx].availableGeometry()
-        self.adjustSize()
-        x = geo.x() + max(40, (geo.width() - self.width()) // 4)
-        y = geo.y() + max(40, (geo.height() - self.height()) // 4)
+        width = min(1800, max(1200, geo.width() - 80))
+        height = min(1200, max(900, geo.height() - 80))
+        self.resize(width, height)
+        x = geo.x() + max(20, (geo.width() - self.width()) // 2)
+        y = geo.y() + max(20, (geo.height() - self.height()) // 2)
         self.move(x, y)
         print(
             f"Study GUI placed on screen {idx}: {screens[idx].name()} "
@@ -664,5 +675,9 @@ class Ui(QtWidgets.QWidget):
 
 
 app = QtWidgets.QApplication(sys.argv)
+app.setStyleSheet(MIDNIGHT_OCEAN_STYLE)
+_app_font = QFont()
+_app_font.setPointSize(14)
+app.setFont(_app_font)
 window = Ui()
 app.exec_()

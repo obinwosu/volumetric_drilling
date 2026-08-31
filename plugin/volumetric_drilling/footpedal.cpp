@@ -44,23 +44,33 @@
 bool FootPedal::isDrillOn()
 {
     if (m_isKeyboard) {
-        return getButtonState(static_cast<int>(FootPedalKeyboardMap::BURR_STATE)) > 0.0 ? true : false;
-    } else {
-        // For joystick: use pedal state
-        return getPedalState(0) >= 0.0 ? true : false;
+        return getButtonState(static_cast<int>(FootPedalKeyboardMap::BURR_STATE));
     }
+
+    // Right button: start/stop latch. Big analog pedal: hold-to-drill (rest ~ -1, pressed toward +1).
+    const bool startStopDown = getButtonState(static_cast<int>(FootPedalJoystickMap::START_STOP));
+    if (startStopDown && !m_drillBtnPrevState){
+        m_drillLatched = !m_drillLatched;
+    }
+    m_drillBtnPrevState = startStopDown;
+
+    const bool analogPressed = getPedalState(0) > -0.5;
+    return m_drillLatched || analogPressed;
 }
 
 bool FootPedal::isChangeBurrSizePressed(){
     bool val = false;
     bool burrChangeBtnCurrState;
-    
+
     if (m_isKeyboard) {
         burrChangeBtnCurrState = getButtonState(static_cast<int>(FootPedalKeyboardMap::CHANGE_BURR_SIZE));
     } else {
-        burrChangeBtnCurrState = getButtonState(static_cast<int>(FootPedalJoystickMap::CHANGE_BURR_SIZE));
+        // Left = drill type, middle = drill size; this sim only cycles 1/2/4/6 mm burrs.
+        burrChangeBtnCurrState =
+            getButtonState(static_cast<int>(FootPedalJoystickMap::DRILL_TYPE)) ||
+            getButtonState(static_cast<int>(FootPedalJoystickMap::CHANGE_BURR_SIZE));
     }
-    
+
     if (m_burrChangeBtnPrevState == false && burrChangeBtnCurrState == true){
         val = true;
     }
@@ -71,11 +81,11 @@ bool FootPedal::isChangeBurrSizePressed(){
 bool FootPedal::isCamClutchPressed(){
     if (m_isKeyboard) {
         return getButtonState(static_cast<int>(FootPedalKeyboardMap::CAM_CLUTCH));
-    } else {
-        return getButtonState(static_cast<int>(FootPedalJoystickMap::CAM_CLUTCH));
     }
+    // Floor unit buttons are drill type / size / start-stop, not camera clutch.
+    return false;
 }
 
 bool FootPedal::isDeviceClutchPressed(){
-    return getButtonState(static_cast<int>(FootPedalJoystickMap::DEVICE_CLUTCH));
+    return false;
 }

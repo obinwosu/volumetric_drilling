@@ -233,7 +233,9 @@ int afVolmetricDrillingPlugin::init(int argc, char **argv, const afWorldPtr a_af
     m_mainCamera->getBackLayer()->addChild(background);
 
     if (m_footpedal.init(footpedal_fd) != -1){
-        cerr << "INFO! FOUND FOOTPEDAL INTERFACE \n";
+        cerr << "INFO! FOUND FOOTPEDAL INTERFACE " << footpedal_fd << endl;
+        cerr << "INFO! Pedal map: analog axis0 OR right start/stop = drill on; "
+             << "left/middle buttons cycle burr size" << endl;
     }
     else{
         cerr << "WARNING! NO FOOTPEDAL INTERFACE FOUND \n";
@@ -561,6 +563,7 @@ void afVolmetricDrillingPlugin::updateButtons(){
 
     m_drillManager.m_camClutch = false;
     m_drillManager.m_deviceClutch = false;
+    m_drillManager.m_camOrbitBurr = false;
 
     if (m_footpedal.isAvailable()){
         m_drillManager.m_camClutch = m_footpedal.isCamClutchPressed();
@@ -614,7 +617,8 @@ void afVolmetricDrillingPlugin::updateButtons(){
                 }
                 m_btn2Prev = btn2;
                 m_btn2LastClickTime = -1.0;
-                m_drillManager.m_camClutch |= btn1;
+                // Shift + button 1: orbit around the burr (not the usual volume look-at clutch).
+                m_drillManager.m_camOrbitBurr |= btn1;
             }
             else{
                 // Double-tap button 2: jump to side-specific ideal (or rough) transtemporal view.
@@ -981,6 +985,7 @@ void afVolmetricDrillingPlugin::refreshVrHudText()
         "  Button 2 (hold): Device clutch\n"
         "  Dbl-click button 1: Pause / resume (this menu)\n"
         "  Dbl-tap button 2: Jump to side-specific ideal view\n"
+        "  Shift + button 1: Orbit camera around drill burr\n"
         "  Shift + button 2: Reposition drill into view (outside volume; not a stroke)\n"
         "  Ctrl + button 2: Dolly in\n"
         "  Ctrl + button 1: Dolly out\n";
@@ -1189,20 +1194,24 @@ void afVolmetricDrillingPlugin::dollyCamera(double distanceTowardVolume)
         return;
     }
 
-    cVector3d pos = m_mainCamera->getLocalPos();
-    cVector3d axis = m_volumeLookAt - pos;
-    double dist = axis.length();
-    if (dist < 1e-6){
+    cVector3d look = m_mainCamera->getLookVector();
+    if (look.length() < 1e-6){
         return;
     }
-    axis /= dist;
+    look.normalize();
 
+    cVector3d pos = m_mainCamera->getLocalPos();
+    cVector3d newPos = pos + look * distanceTowardVolume;
+
+    // Keep a usable range vs the volume origin; do not re-aim the camera.
     const double minDist = 0.5;
     const double maxDist = 25.0;
-    double newDist = cClamp(dist - distanceTowardVolume, minDist, maxDist);
-    cVector3d newPos = m_volumeLookAt - axis * newDist;
+    double distToVolume = (m_volumeLookAt - newPos).length();
+    if (distToVolume < minDist || distToVolume > maxDist){
+        return;
+    }
 
-    m_mainCamera->setView(newPos, m_volumeLookAt, m_mainCamera->getUpVector());
+    m_mainCamera->setLocalPos(newPos);
 }
 
 void afVolmetricDrillingPlugin::initializeLabels()
@@ -1245,6 +1254,7 @@ void afVolmetricDrillingPlugin::initializeLabels()
         "Ctrl+Fn+F4: Save RIGHT view\n"
         "Shift+Up / Ctrl+stylus btn2: Dolly in\n"
         "Shift+Down / Ctrl+stylus btn1: Dolly out\n"
+        "Shift+stylus btn1: Orbit camera around burr\n"
         "Dbl-click stylus button 1: Pause menu\n"
         "Dbl-tap stylus button 2: Ideal laterality view\n"
         "Shift+btn2 / F9 / Shift+LMB: Reposition drill in view");
@@ -1463,7 +1473,7 @@ void afVolmetricDrillingPlugin::keyboardUpdate(GLFWwindow *a_window, int a_key, 
         else if (a_action == GLFW_PRESS && a_key == GLFW_KEY_F4){
             saveCurrentAsTranstemporal(false);
         }
-        // Dolly along the camera-to-volume axis (does not change FOV)
+        // Dolly along the current look axis (does not change FOV or orientation)
         else if (a_key == GLFW_KEY_UP){
             dollyCamera(0.15);
         }

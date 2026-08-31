@@ -43,12 +43,16 @@
 #include "joystick.h"
 #include <string>
 #include <iostream>
+#include <linux/input.h>
+#include <cerrno>
+#include <climits>
+#include <cstring>
 
 using namespace std;
 
 JoyState::JoyState(){
-    m_buttons.resize(6);
-    m_axes.resize(1);
+    m_buttons.resize(16);
+    m_axes.resize(8);
 
     for (int i = 0 ; i < m_buttons.size(); i++){
         m_buttons[i] = false;
@@ -184,9 +188,9 @@ int JoyStick::init(string dev_name){
             }
         }
         
-        // If both attempts fail, set default state
+        // If both attempts fail, keep analog at released (-1) so the drill stays off.
         std::cout << "Could not find any input device, using default state." << std::endl;
-        m_state.m_axes[0] = 0.;
+        m_state.m_axes[0] = -1.0;
         return -1;
     }
     else{
@@ -209,7 +213,7 @@ bool JoyStick::isAvailable(){
 ///
 int JoyStick::readEvent(int fd, struct js_event *event){
     ssize_t bytes;
-    bytes = read(fd, event, sizeof(event));
+    bytes = read(fd, event, sizeof(*event));
 
     if (bytes == sizeof(event))
         return 0;
@@ -242,6 +246,9 @@ int JoyStick::readKeyboardEvent(int fd, struct input_event *event){
 /// \return
 ///
 bool JoyStick::getButtonState(int button_index){
+    if (button_index < 0 || button_index >= (int)m_state.m_buttons.size()){
+        return false;
+    }
     return m_state.m_buttons[button_index];
 }
 
@@ -252,6 +259,9 @@ bool JoyStick::getButtonState(int button_index){
 /// \return
 ///
 double JoyStick::getPedalState(int pedal_index){
+    if (pedal_index < 0 || pedal_index >= (int)m_state.m_axes.size()){
+        return -1.0;
+    }
     return m_state.m_axes[pedal_index];
 }
 
@@ -282,26 +292,32 @@ void JoyStick::poll()
         }
     }
     else {
-        // Handle joystick events
-        if (readEvent(m_js, &m_event) == 0) {
-            switch (m_event.type) {
+        // Handle joystick events (drain the queue; include INIT so rest pose is known).
+        for (int n = 0; n < 32; n++){
+            if (readEvent(m_js, &m_event) != 0){
+                break;
+            }
+            const unsigned char evType = m_event.type & ~JS_EVENT_INIT;
+            switch (evType) {
             case JS_EVENT_BUTTON:
-                printf("Button %u %s\n", m_event.number, m_event.value ? "pressed" : "released");
                 if (m_event.number < m_state.m_buttons.size()) {
                     m_state.m_buttons[m_event.number] = m_event.value;
                 }
+                if ((m_event.type & JS_EVENT_INIT) == 0){
+                    printf("Button %u %s\n", m_event.number, m_event.value ? "pressed" : "released");
+                }
                 break;
             case JS_EVENT_AXIS:
-                printf("Axis at (%6d, %6f)\n", m_event.number, double (m_event.value / 32768.0));
                 if (m_event.number < m_state.m_axes.size()) {
                     m_state.m_axes[m_event.number] = double (m_event.value / 32768.0);
                 }
+                if ((m_event.type & JS_EVENT_INIT) == 0){
+                    printf("Axis at (%6d, %6f)\n", m_event.number, double (m_event.value / 32768.0));
+                }
                 break;
             default:
-                /* Ignore init events. */
                 break;
             }
-            fflush(stdout);
         }
     }
 }

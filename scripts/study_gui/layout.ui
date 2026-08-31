@@ -6,12 +6,12 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>1100</width>
-    <height>780</height>
+    <width>1800</width>
+    <height>1200</height>
    </rect>
   </property>
   <property name="windowTitle">
-   <string>FIVRS Study Launcher</string>
+   <string>FIVRS Simulator</string>
   </property>
   <layout class="QVBoxLayout" name="rootLayout">
    <item>
@@ -43,8 +43,8 @@
              <widget class="QComboBox" name="combo_user_profile">
               <property name="minimumSize">
                <size>
-                <width>220</width>
-                <height>0</height>
+                <width>360</width>
+                <height>40</height>
                </size>
               </property>
              </widget>
@@ -93,8 +93,8 @@
                  </property>
                  <property name="minimumSize">
                   <size>
-                   <width>280</width>
-                   <height>280</height>
+                   <width>360</width>
+                   <height>360</height>
                   </size>
                  </property>
                  <widget class="QWidget" name="scrollAreaWidgetContents">
@@ -102,8 +102,8 @@
                    <rect>
                     <x>0</x>
                     <y>0</y>
-                    <width>260</width>
-                    <height>260</height>
+                    <width>340</width>
+                    <height>340</height>
                    </rect>
                   </property>
                  </widget>
@@ -122,8 +122,8 @@
                 <widget class="QLabel" name="label_preview_icon">
                  <property name="minimumSize">
                   <size>
-                   <width>240</width>
-                   <height>200</height>
+                   <width>360</width>
+                   <height>280</height>
                   </size>
                  </property>
                  <property name="alignment">
@@ -300,12 +300,12 @@
          <property name="minimumSize">
           <size>
            <width>0</width>
-           <height>64</height>
+           <height>80</height>
           </size>
          </property>
          <property name="font">
           <font>
-           <pointsize>16</pointsize>
+           <pointsize>20</pointsize>
            <weight>75</weight>
            <bold>true</bold>
           </font>
@@ -377,7 +377,7 @@
             <property name="maximumSize">
              <size>
               <width>16777215</width>
-              <height>30</height>
+              <height>48</height>
              </size>
             </property>
             <property name="verticalScrollBarPolicy">
@@ -389,7 +389,7 @@
            <widget class="QPushButton" name="pushButton_ambf_executable">
             <property name="maximumSize">
              <size>
-              <width>28</width>
+              <width>44</width>
               <height>16777215</height>
              </size>
             </property>
@@ -410,7 +410,7 @@
             <property name="maximumSize">
              <size>
               <width>16777215</width>
-              <height>30</height>
+              <height>48</height>
              </size>
             </property>
             <property name="verticalScrollBarPolicy">
@@ -422,7 +422,7 @@
            <widget class="QPushButton" name="pushButton_pupil_capture_executable">
             <property name="maximumSize">
              <size>
-              <width>28</width>
+              <width>44</width>
               <height>16777215</height>
              </size>
             </property>
@@ -443,7 +443,7 @@
             <property name="maximumSize">
              <size>
               <width>16777215</width>
-              <height>30</height>
+              <height>48</height>
              </size>
             </property>
             <property name="verticalScrollBarPolicy">
@@ -455,7 +455,7 @@
            <widget class="QPushButton" name="pushButton_recording_script_executable">
             <property name="maximumSize">
              <size>
-              <width>28</width>
+              <width>44</width>
               <height>16777215</height>
              </size>
             </property>
@@ -476,7 +476,7 @@
             <property name="maximumSize">
              <size>
               <width>16777215</width>
-              <height>30</height>
+              <height>48</height>
              </size>
             </property>
             <property name="verticalScrollBarPolicy">
@@ -488,7 +488,7 @@
            <widget class="QPushButton" name="pushButton_launch_file">
             <property name="maximumSize">
              <size>
-              <width>28</width>
+              <width>44</width>
               <height>16777215</height>
              </size>
             </property>
@@ -509,7 +509,7 @@
             <property name="maximumSize">
              <size>
               <width>16777215</width>
-              <height>30</height>
+              <height>48</height>
              </size>
             </property>
             <property name="verticalScrollBarPolicy">
@@ -521,7 +521,7 @@
            <widget class="QPushButton" name="pushButton_recording_base_path">
             <property name="maximumSize">
              <size>
-              <width>28</width>
+              <width>44</width>
               <height>16777215</height>
              </size>
             </property>
@@ -542,7 +542,7 @@
             <property name="maximumSize">
              <size>
               <width>16777215</width>
-              <height>30</height>
+              <height>48</height>
              </size>
             </property>
             <property name="verticalScrollBarPolicy">
@@ -554,7 +554,7 @@
            <widget class="QPushButton" name="pushButton_footpedal_device">
             <property name="maximumSize">
              <size>
-              <width>28</width>
+              <width>44</width>
               <height>16777215</height>
              </size>
             </property>
@@ -596,7 +596,7 @@
         <widget class="QLabel" name="label_4">
          <property name="font">
           <font>
-           <pointsize>12</pointsize>
+           <pointsize>16</pointsize>
            <weight>75</weight>
            <bold>true</bold>
           </font>
@@ -614,7 +614,7 @@
          <property name="maximumSize">
           <size>
            <width>16777215</width>
-           <height>140</height>
+           <height>220</height>
           </size>
          </property>
         </widget>
@@ -623,7 +623,7 @@
         <widget class="QLabel" name="label_5">
          <property name="font">
           <font>
-           <pointsize>12</pointsize>
+           <pointsize>16</pointsize>
            <weight>75</weight>
            <bold>true</bold>
           </font>

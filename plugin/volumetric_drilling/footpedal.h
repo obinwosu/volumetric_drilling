@@ -44,11 +44,11 @@
 
 #include "joystick.h"
 
-// Original joystick button mappings
+// VOXEL-MAN / Code Mercenaries floor unit (js0): analog pedal + 3 labeled buttons.
 enum class FootPedalJoystickMap{
-    CAM_CLUTCH = 0,      // Button 0 on joystick
-    CHANGE_BURR_SIZE = 1, // Button 1 on joystick  
-    DEVICE_CLUTCH = 2     // Button 2 on joystick
+    DRILL_TYPE = 0,       // Left button
+    CHANGE_BURR_SIZE = 1, // Middle button
+    START_STOP = 2        // Right button (latches drill on/off)
 };
 
 // Keyboard button mappings (for FootSwitch) - using high key codes to avoid conflicts
@@ -76,6 +76,7 @@ public:
 private:
     bool m_burrChangeBtnPrevState = false;
     bool m_drillBtnPrevState = false;
+    bool m_drillLatched = false;
     
     // Current states for both joystick and keyboard mappings
     bool m_camClutchState = false;

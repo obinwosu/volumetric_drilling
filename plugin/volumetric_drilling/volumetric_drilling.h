@@ -82,7 +82,7 @@ protected:
     void setCameraRoll(double clockwiseDeg);
     void applyCameraRoll(double clockwiseDeg);
 
-    // Move main_camera along the view axis. Positive = dolly in toward the volume.
+    // Move main_camera along the current look axis. Positive = dolly in (keep orientation).
     void dollyCamera(double distanceTowardVolume);
 
     string transtemporalViewsPath();
