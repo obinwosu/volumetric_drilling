@@ -86,7 +86,8 @@ int afVolmetricDrillingPlugin::init(int argc, char **argv, const afWorldPtr a_af
             ("sb", p_opt::value<int>()->default_value(6), "Starting burr size in mm (1, 2, 4, or 6). Default 6")
             ("anatomy_adf", p_opt::value<string>()->default_value(""), "Path to anatomy ADF (for laterality)")
             ("session_user", p_opt::value<string>()->default_value(""), "Study session user / participant name")
-            ("session_anatomy", p_opt::value<string>()->default_value(""), "Study session anatomy display name");
+            ("session_anatomy", p_opt::value<string>()->default_value(""), "Study session anatomy display name")
+            ("startup_view", p_opt::value<string>()->default_value(""), "Canonical view id at launch (default|home|<id>)");
 
     p_opt::variables_map var_map;
     p_opt::store(p_opt::command_line_parser(argc, argv).options(cmd_opts).allow_unregistered().run(), var_map);
@@ -94,6 +95,10 @@ int afVolmetricDrillingPlugin::init(int argc, char **argv, const afWorldPtr a_af
 
     m_sessionUser = var_map["session_user"].as<string>();
     m_sessionAnatomy = var_map["session_anatomy"].as<string>();
+    m_startupViewId = var_map["startup_view"].as<string>();
+    for (char& c : m_startupViewId){
+        c = static_cast<char>(::tolower(c));
+    }
 
     // Prefer explicit --anatomy_adf; fall back to AMBF -a if present in argv.
     string anatomyAdfPath = var_map["anatomy_adf"].as<string>();
@@ -234,7 +239,7 @@ int afVolmetricDrillingPlugin::init(int argc, char **argv, const afWorldPtr a_af
 
     if (m_footpedal.init(footpedal_fd) != -1){
         cerr << "INFO! FOUND FOOTPEDAL INTERFACE " << footpedal_fd << endl;
-        cerr << "INFO! Pedal map: analog axis0 OR right start/stop = drill on; "
+        cerr << "INFO! Pedal map: hold analog pedal = drill and sound on; "
              << "left/middle buttons cycle burr size" << endl;
     }
     else{
@@ -248,8 +253,8 @@ int afVolmetricDrillingPlugin::init(int argc, char **argv, const afWorldPtr a_af
     m_originalCameraTransform = m_mainCamera->getLocalTransform();
     m_volumeLookAt = m_volumeObject->getLocalTransform().getLocalPos();
     m_cameraHomeUp = m_mainCamera->getUpVector();
-    loadTranstemporalViews();
-    applyLateralityStartupView();
+    loadCanonicalViews();
+    applyStartupView();
     cFontPtr font = NEW_CFONTCALIBRI36();
     m_calibrationWarningLabel = new cLabel(font);
     m_calibrationWarningLabel->m_fontColor.setBlack();
@@ -594,52 +599,56 @@ void afVolmetricDrillingPlugin::updateButtons(){
             m_btn2Prev = btn2;
         }
         else{
-            // Double-click button 1 toggles the pause / session menu.
+            // Double-click button 1 toggles pause. Required for VR (no keyboard).
             // Use glfw time, not AMBF wall clock — wall clock is rewound on resume.
             const double doubleClickSec = 0.45;
             double now = glfwGetTime();
 
-            if (btn1 && !m_btn1Prev){
-                if (m_btn1LastClickTime >= 0.0 && (now - m_btn1LastClickTime) <= doubleClickSec){
-                    setVrHudVisible(!m_vrHudVisible);
-                    m_btn1LastClickTime = -1.0;
-                }
-                else{
-                    m_btn1LastClickTime = now;
-                }
-            }
-            m_btn1Prev = btn1;
-
             if (shiftHeld){
-                // Shift + button 2: snap drill into view. Not clutch, not a double-tap.
-                if (btn2 && !m_btn2Prev){
+                // Shift + button 1: snap drill into view. Not clutch, not a double-tap.
+                if (btn1 && !m_btn1Prev){
                     requestDrillReposition();
                 }
-                m_btn2Prev = btn2;
-                m_btn2LastClickTime = -1.0;
-                // Shift + button 1: orbit around the burr (not the usual volume look-at clutch).
-                m_drillManager.m_camOrbitBurr |= btn1;
-            }
-            else{
-                // Double-tap button 2: jump to side-specific ideal (or rough) transtemporal view.
-                if (btn2 && !m_btn2Prev){
-                    if (m_btn2LastClickTime >= 0.0 && (now - m_btn2LastClickTime) <= doubleClickSec){
-                        if (m_anatomyLaterality == "left" || m_anatomyLaterality == "right"){
-                            applyLateralityStartupView();
-                        }
-                        else{
-                            showNotice("No anatomy laterality set; cannot jump to ideal view");
-                        }
-                        m_btn2LastClickTime = -1.0;
-                    }
-                    else{
-                        m_btn2LastClickTime = now;
+                if (m_vrHudVisible){
+                    // Paused: Shift + button 2 applies the highlighted canonical view.
+                    if (btn2 && !m_btn2Prev){
+                        applyHighlightedPauseView();
+                        refreshVrHudText();
                     }
                 }
+                else{
+                    // Shift + button 2: orbit around the burr.
+                    m_drillManager.m_camOrbitBurr |= btn2;
+                }
+                m_btn1Prev = btn1;
                 m_btn2Prev = btn2;
+                m_btn1LastClickTime = -1.0;
+            }
+            else{
+                if (btn1 && !m_btn1Prev){
+                    if (m_btn1LastClickTime >= 0.0 && (now - m_btn1LastClickTime) <= doubleClickSec){
+                        setVrHudVisible(!m_vrHudVisible);
+                        m_btn1LastClickTime = -1.0;
+                    }
+                    else{
+                        m_btn1LastClickTime = now;
+                    }
+                }
+                m_btn1Prev = btn1;
 
-                m_drillManager.m_camClutch |= btn1;
-                m_drillManager.m_deviceClutch |= btn2;
+                if (m_vrHudVisible){
+                    // Paused: button 2 tap cycles the view list (headset, no keyboard).
+                    if (btn2 && !m_btn2Prev){
+                        cyclePauseViewHighlight(1);
+                        refreshVrHudText();
+                    }
+                    m_btn2Prev = btn2;
+                }
+                else{
+                    m_btn2Prev = btn2;
+                    m_drillManager.m_camClutch |= btn1;
+                    m_drillManager.m_deviceClutch |= btn2;
+                }
             }
         }
     }
@@ -796,85 +805,466 @@ void afVolmetricDrillingPlugin::applyCameraRoll(double clockwiseDeg)
     m_mainCamera->setView(pos, m_volumeLookAt, up);
 }
 
-string afVolmetricDrillingPlugin::transtemporalViewsPath()
+void afVolmetricDrillingPlugin::nudgeCameraRoll(double clockwiseDeg)
 {
-    namespace fs = std::filesystem;
-    fs::path p = fs::path(__FILE__).parent_path() / ".." / ".." / "ADF" / "world" / "transtemporal_views.yaml";
+    if (!m_mainCamera){
+        return;
+    }
+    cVector3d pos = m_mainCamera->getLocalPos();
+    cVector3d look = m_mainCamera->getLookVector();
+    if (look.length() < 1e-6){
+        return;
+    }
+    look.normalize();
+    cVector3d up = m_mainCamera->getUpVector();
+    cMatrix3d rot;
+    rot.setAxisAngleRotationDeg(look, -clockwiseDeg);
+    cVector3d newUp = rot * up;
+    if (newUp.length() < 1e-6){
+        return;
+    }
+    newUp.normalize();
+    m_mainCamera->setView(pos, m_mainCamera->getTargetPosLocal(), newUp);
+    m_activeCameraRollDeg += clockwiseDeg;
+    m_customViewActive = true;
+}
+
+void afVolmetricDrillingPlugin::nudgeCameraOrbitYaw(double rightDeg)
+{
+    if (!m_mainCamera){
+        return;
+    }
+    cVector3d pos = m_mainCamera->getLocalPos();
+    cVector3d pivot = m_mainCamera->getTargetPosLocal();
+    if ((pivot - pos).length() < 1e-3){
+        pivot = m_volumeLookAt;
+    }
+    cVector3d up = m_mainCamera->getUpVector();
+    if (up.length() < 1e-6){
+        return;
+    }
+    up.normalize();
+    cVector3d offset = pos - pivot;
+    double dist = offset.length();
+    if (dist < 1e-4){
+        return;
+    }
+    // Look-at is along up: no yaw circle.
+    if (fabs(offset.dot(up) / dist) > 0.98){
+        return;
+    }
+    cMatrix3d rot;
+    rot.setAxisAngleRotationDeg(up, rightDeg);
+    m_mainCamera->setView(pivot + rot * offset, pivot, up);
+    m_customViewActive = true;
+}
+
+void afVolmetricDrillingPlugin::nudgeCameraOrbitPitch(double upDeg)
+{
+    if (!m_mainCamera){
+        return;
+    }
+    cVector3d pos = m_mainCamera->getLocalPos();
+    cVector3d pivot = m_mainCamera->getTargetPosLocal();
+    if ((pivot - pos).length() < 1e-3){
+        pivot = m_volumeLookAt;
+    }
+    cVector3d right = m_mainCamera->getRightVector();
+    cVector3d up = m_mainCamera->getUpVector();
+    if (right.length() < 1e-6 || up.length() < 1e-6){
+        return;
+    }
+    right.normalize();
+    up.normalize();
+    cVector3d offset = pos - pivot;
+    double dist = offset.length();
+    if (dist < 1e-4){
+        return;
+    }
+    // Avoid flipping through the poles (offset parallel to up).
+    if (fabs(offset.dot(up) / dist) > 0.98){
+        return;
+    }
+    cMatrix3d rot;
+    rot.setAxisAngleRotationDeg(right, upDeg);
+    cVector3d newUp = rot * up;
+    if (newUp.length() < 1e-6){
+        return;
+    }
+    newUp.normalize();
+    m_mainCamera->setView(pivot + rot * offset, pivot, newUp);
+    m_customViewActive = true;
+}
+
+void afVolmetricDrillingPlugin::undoAmbfWheelDolly(GLFWwindow* a_window, double y_pos)
+{
+    if (!m_mainCamera){
+        return;
+    }
+    // Match ambf_simulator mouseScrollCallback: local-X dolly, Shift slows 10x.
+    double speed_scale = 1.0;
+    if (a_window && glfwGetKey(a_window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS){
+        speed_scale = 0.1;
+    }
+    cVector3d camVelAlongLook(speed_scale * 0.1 * (-y_pos), 0, 0);
+    cVector3d pos = m_mainCamera->getLocalPos();
+    cVector3d delta = m_mainCamera->getLocalRot() * camVelAlongLook;
+    m_mainCamera->setLocalPos(pos - delta);
+}
+
+namespace {
+string trimCopy(const string& s)
+{
+    size_t a = s.find_first_not_of(" \t\r\n");
+    if (a == string::npos){
+        return string();
+    }
+    size_t b = s.find_last_not_of(" \t\r\n");
+    return s.substr(a, b - a + 1);
+}
+
+string unquoteCopy(const string& s)
+{
+    string t = trimCopy(s);
+    if (t.size() >= 2 && ((t.front() == '"' && t.back() == '"') || (t.front() == '\'' && t.back() == '\''))){
+        return t.substr(1, t.size() - 2);
+    }
+    return t;
+}
+
+vector<double> parseYamlArray(const string& s)
+{
+    vector<double> out;
+    string inner = s;
+    size_t lb = inner.find('[');
+    size_t rb = inner.rfind(']');
+    if (lb != string::npos && rb != string::npos && rb > lb){
+        inner = inner.substr(lb + 1, rb - lb - 1);
+    }
+    for (char& c : inner){
+        if (c == ','){
+            c = ' ';
+        }
+    }
+    istringstream ss(inner);
+    double x;
+    while (ss >> x){
+        out.push_back(x);
+    }
+    return out;
+}
+
+bool parseYamlBool(const string& s)
+{
+    string t = unquoteCopy(s);
+    for (char& c : t){
+        c = static_cast<char>(::tolower(c));
+    }
+    return t == "true" || t == "1" || t == "yes";
+}
+
+string yamlQuote(const string& s)
+{
+    bool need = s.empty();
+    for (char c : s){
+        if (c == ':' || c == '#' || c == '"' || c == '\'' || c == ' ' || c == '\t'){
+            need = true;
+            break;
+        }
+    }
+    if (!need){
+        return s;
+    }
+    string out = "\"";
+    for (char c : s){
+        if (c == '"' || c == '\\'){
+            out.push_back('\\');
+        }
+        out.push_back(c);
+    }
+    out.push_back('"');
+    return out;
+}
+} // namespace
+
+string afVolmetricDrillingPlugin::canonicalViewsPath()
+{
+    fs::path p = fs::path(__FILE__).parent_path() / ".." / ".." / "ADF" / "world" / "canonical_views.yaml";
     return fs::weakly_canonical(p).string();
 }
 
-void afVolmetricDrillingPlugin::loadTranstemporalViews()
+void afVolmetricDrillingPlugin::loadCanonicalViews()
 {
-    m_leftViewSaved = false;
-    m_rightViewSaved = false;
-    ifstream in(transtemporalViewsPath());
+    m_canonicalViews.clear();
+    ifstream in(canonicalViewsPath());
     if (!in.is_open()){
-        cerr << "INFO! No saved transtemporal views at " << transtemporalViewsPath() << endl;
+        cerr << "INFO! No canonical views at " << canonicalViewsPath() << endl;
         return;
     }
+
+    CanonicalView cur;
+    bool have = false;
+    auto flush = [&](){
+        if (have && !cur.id.empty()){
+            m_canonicalViews.push_back(cur);
+        }
+        cur = CanonicalView();
+        have = false;
+    };
 
     string line;
     while (getline(in, line)){
-        if (line.empty()){
+        string raw = trimCopy(line);
+        if (raw.empty() || raw[0] == '#'){
             continue;
         }
-        size_t first = line.find_first_not_of(" \t");
-        if (first == string::npos || line[first] == '#'){
+        if (raw == "views:"){
             continue;
         }
-        istringstream ss(line);
-        string side;
-        int valid = 0;
-        double tx, ty, tz, qx, qy, qz, qw;
-        if (!(ss >> side >> valid >> tx >> ty >> tz >> qx >> qy >> qz >> qw)){
+        bool newItem = false;
+        if (raw.size() >= 2 && raw[0] == '-' && (raw[1] == ' ' || raw[1] == '\t')){
+            flush();
+            have = true;
+            newItem = true;
+            raw = trimCopy(raw.substr(1));
+        }
+        size_t colon = raw.find(':');
+        if (colon == string::npos){
             continue;
         }
-        cQuaternion q(qw, qx, qy, qz);
-        cMatrix3d rot;
-        q.toRotMat(rot);
-        cTransform T;
-        T.setLocalPos(cVector3d(tx, ty, tz));
-        T.setLocalRot(rot);
-        if (side == "left"){
-            m_leftViewFromHome = T;
-            m_leftViewSaved = (valid != 0);
+        if (!have && !newItem){
+            continue;
         }
-        else if (side == "right"){
-            m_rightViewFromHome = T;
-            m_rightViewSaved = (valid != 0);
+        have = true;
+        string key = trimCopy(raw.substr(0, colon));
+        string val = trimCopy(raw.substr(colon + 1));
+        if (key == "id"){
+            cur.id = unquoteCopy(val);
+        }
+        else if (key == "label"){
+            cur.label = unquoteCopy(val);
+        }
+        else if (key == "laterality"){
+            string lat = unquoteCopy(val);
+            for (char& c : lat){
+                c = static_cast<char>(::tolower(c));
+            }
+            cur.laterality = lat;
+        }
+        else if (key == "valid"){
+            cur.valid = parseYamlBool(val);
+        }
+        else if (key == "t"){
+            vector<double> arr = parseYamlArray(val);
+            if (arr.size() >= 3){
+                cur.T_rel.setLocalPos(cVector3d(arr[0], arr[1], arr[2]));
+            }
+        }
+        else if (key == "q"){
+            vector<double> arr = parseYamlArray(val);
+            if (arr.size() >= 4){
+                cQuaternion quat(arr[3], arr[0], arr[1], arr[2]); // qw, qx, qy, qz
+                cMatrix3d rot;
+                quat.toRotMat(rot);
+                cur.T_rel.setLocalRot(rot);
+            }
         }
     }
-    cerr << "INFO! Loaded transtemporal views left=" << m_leftViewSaved
-         << " right=" << m_rightViewSaved << endl;
+    flush();
+    cerr << "INFO! Loaded " << m_canonicalViews.size() << " canonical views from "
+         << canonicalViewsPath() << endl;
 }
 
-void afVolmetricDrillingPlugin::saveTranstemporalViews()
+void afVolmetricDrillingPlugin::saveCanonicalViews()
 {
-    ofstream out(transtemporalViewsPath());
+    ofstream out(canonicalViewsPath());
     if (!out.is_open()){
-        showNotice("ERROR: could not write " + transtemporalViewsPath(), 4.0);
+        showNotice("ERROR: could not write " + canonicalViewsPath(), 4.0);
         return;
     }
-
     out << "# T_world_camera = T_world_home * T_home_view\n";
     out << "# Volume is never moved. Quaternion is qx qy qz qw.\n";
-
-    auto writeSide = [&out](const string& name, bool valid, const cTransform& T){
+    out << "# Add new labeled slots here (valid: false) and overwrite them from the pause menu.\n";
+    out << "views:\n";
+    for (const CanonicalView& v : m_canonicalViews){
         cQuaternion q;
-        q.fromRotMat(T.getLocalRot());
-        cVector3d p = T.getLocalPos();
-        out << name << " " << (valid ? 1 : 0) << " "
-            << p.x() << " " << p.y() << " " << p.z() << " "
-            << q.x << " " << q.y << " " << q.z << " " << q.w << "\n";
-    };
-    writeSide("left", m_leftViewSaved, m_leftViewFromHome);
-    writeSide("right", m_rightViewSaved, m_rightViewFromHome);
+        q.fromRotMat(v.T_rel.getLocalRot());
+        cVector3d p = v.T_rel.getLocalPos();
+        out << "  - id: " << v.id << "\n";
+        out << "    label: " << yamlQuote(v.label.empty() ? v.id : v.label) << "\n";
+        out << "    laterality: " << v.laterality << "\n";
+        out << "    valid: " << (v.valid ? "true" : "false") << "\n";
+        out << "    t: [" << p.x() << ", " << p.y() << ", " << p.z() << "]\n";
+        out << "    q: [" << q.x << ", " << q.y << ", " << q.z << ", " << q.w << "]\n";
+    }
     out.flush();
     if (!out.good()){
-        showNotice("ERROR: failed writing " + transtemporalViewsPath(), 4.0);
+        showNotice("ERROR: failed writing " + canonicalViewsPath(), 4.0);
         return;
     }
-    cerr << "INFO! Wrote file " << transtemporalViewsPath() << endl;
+    cerr << "INFO! Wrote file " << canonicalViewsPath() << endl;
+}
+
+afVolmetricDrillingPlugin::CanonicalView* afVolmetricDrillingPlugin::findCanonicalView(const string& id)
+{
+    for (CanonicalView& v : m_canonicalViews){
+        if (v.id == id){
+            return &v;
+        }
+    }
+    return nullptr;
+}
+
+void afVolmetricDrillingPlugin::saveCurrentIntoView(const string& id)
+{
+    if (!m_mainCamera){
+        return;
+    }
+    if (id.empty() || id == "home" || id == "default"){
+        showNotice("Cannot save into Home / Default");
+        return;
+    }
+    CanonicalView* v = findCanonicalView(id);
+    if (!v){
+        showNotice("Unknown view id: " + id);
+        return;
+    }
+    cTransform T_home_inv = m_originalCameraTransform;
+    T_home_inv.invert();
+    v->T_rel = T_home_inv * m_mainCamera->getLocalTransform();
+    v->valid = true;
+    m_customViewActive = true;
+    m_activeCameraRollDeg = 0.0;
+    saveCanonicalViews();
+    string name = v->label.empty() ? v->id : v->label;
+    showNotice("Saved view: " + name + "\n" + canonicalViewsPath());
+}
+
+bool afVolmetricDrillingPlugin::applyNamedView(const string& id)
+{
+    if (!m_mainCamera){
+        return false;
+    }
+    if (id == "home"){
+        applyHomeView();
+        return true;
+    }
+    CanonicalView* v = findCanonicalView(id);
+    if (!v){
+        showNotice("Unknown view id: " + id);
+        return false;
+    }
+    if (!v->valid){
+        showNotice("View \"" + (v->label.empty() ? v->id : v->label) + "\" is empty.\n"
+                   "Frame the camera, pause, highlight it, Shift+Enter to save.");
+        return false;
+    }
+    m_mainCamera->setLocalTransform(m_originalCameraTransform * v->T_rel);
+    m_customViewActive = true;
+    m_activeCameraRollDeg = 0.0;
+    showNotice("Applied view: " + (v->label.empty() ? v->id : v->label));
+    return true;
+}
+
+void afVolmetricDrillingPlugin::applyHomeView()
+{
+    if (!m_mainCamera){
+        return;
+    }
+    m_mainCamera->setLocalTransform(m_originalCameraTransform);
+    m_customViewActive = false;
+    m_activeCameraRollDeg = 0.0;
+    showNotice("Applied Home view");
+}
+
+void afVolmetricDrillingPlugin::applyStartupView()
+{
+    string id = m_startupViewId;
+    if (id.empty() || id == "default"){
+        applyLateralityStartupView();
+        return;
+    }
+    if (id == "home"){
+        applyHomeView();
+        return;
+    }
+    if (!applyNamedView(id)){
+        applyLateralityStartupView();
+    }
+}
+
+vector<afVolmetricDrillingPlugin::PauseViewEntry> afVolmetricDrillingPlugin::buildPauseViewList() const
+{
+    vector<PauseViewEntry> items;
+    for (const CanonicalView& v : m_canonicalViews){
+        if (!m_anatomyLaterality.empty()
+            && (v.laterality == "left" || v.laterality == "right")
+            && v.laterality != m_anatomyLaterality){
+            continue;
+        }
+        PauseViewEntry e;
+        e.id = v.id;
+        e.label = v.label.empty() ? v.id : v.label;
+        e.valid = v.valid;
+        e.isHome = false;
+        items.push_back(e);
+    }
+    PauseViewEntry home;
+    home.id = "home";
+    home.label = "Home";
+    home.valid = true;
+    home.isHome = true;
+    items.push_back(home);
+    return items;
+}
+
+void afVolmetricDrillingPlugin::cyclePauseViewHighlight(int delta)
+{
+    int n = static_cast<int>(buildPauseViewList().size());
+    if (n <= 0){
+        m_pauseViewIndex = 0;
+        return;
+    }
+    int idx = m_pauseViewIndex % n;
+    if (idx < 0){
+        idx += n;
+    }
+    m_pauseViewIndex = (idx + delta % n + n) % n;
+}
+
+void afVolmetricDrillingPlugin::applyHighlightedPauseView()
+{
+    vector<PauseViewEntry> items = buildPauseViewList();
+    if (items.empty()){
+        return;
+    }
+    if (m_pauseViewIndex < 0){
+        m_pauseViewIndex = 0;
+    }
+    if (m_pauseViewIndex >= static_cast<int>(items.size())){
+        m_pauseViewIndex = static_cast<int>(items.size()) - 1;
+    }
+    applyNamedView(items[m_pauseViewIndex].id);
+}
+
+void afVolmetricDrillingPlugin::saveHighlightedPauseView()
+{
+    vector<PauseViewEntry> items = buildPauseViewList();
+    if (items.empty()){
+        return;
+    }
+    if (m_pauseViewIndex < 0){
+        m_pauseViewIndex = 0;
+    }
+    if (m_pauseViewIndex >= static_cast<int>(items.size())){
+        m_pauseViewIndex = static_cast<int>(items.size()) - 1;
+    }
+    const PauseViewEntry& e = items[m_pauseViewIndex];
+    if (e.isHome){
+        showNotice("Cannot save into Home");
+        return;
+    }
+    saveCurrentIntoView(e.id);
 }
 
 void afVolmetricDrillingPlugin::showNotice(const string& text, double durationSec)
@@ -959,40 +1349,78 @@ void afVolmetricDrillingPlugin::refreshVrHudText()
         drill = m_drillManager.m_sizeLabel->getText();
     }
 
-    string status = m_simPaused ? "*** FIVRS Session Paused ***\n\n" : "*** FIVRS Session Menu ***\n\n";
+    string status = m_simPaused ? "PAUSED\n\n" : "PAUSE MENU\n\n";
 
     string session =
-        "Current Session Settings\n"
-        "  User: " + user + "\n"
-        "  Anatomy: " + anatomy + "\n"
-        "  Laterality: " + laterality + "\n"
-        "  Drill in use: " + drill + "\n";
+        "SESSION\n"
+        "  User          " + user + "\n"
+        "  Anatomy       " + anatomy + "\n"
+        "  Side          " + laterality + "\n"
+        "  Drill         " + drill + "\n";
 
-    string keyboard =
-        "\nKeyboard Controls\n"
-        "  Ctrl+P: Pause / resume (this menu)\n"
-        "  Fn+F1 / Fn+F2: Rough LEFT / RIGHT view\n"
-        "  Fn+F3 / Fn+F4: Load LEFT / RIGHT saved view\n"
-        "  Ctrl+Fn+F3 / Ctrl+Fn+F4: Save LEFT / RIGHT view\n"
-        "  Shift+Up: Dolly in\n"
-        "  Shift+Down: Dolly out\n"
-        "  F9: Reposition drill into view (outside volume; not a stroke)\n"
-        "  Shift+left-click: Reposition drill into view (outside volume; not a stroke)\n";
+    string viewsHeader = "\nVIEWS";
+    if (!m_anatomyLaterality.empty()){
+        string lat = m_anatomyLaterality;
+        for (char& c : lat){
+            c = static_cast<char>(::toupper(c));
+        }
+        viewsHeader += "  (" + lat + ")";
+    }
+    viewsHeader += "\n";
 
-    string haptic =
-        "\nHaptic Device Controls\n"
-        "  Button 1 (hold): Camera clutch\n"
-        "  Button 2 (hold): Device clutch\n"
-        "  Dbl-click button 1: Pause / resume (this menu)\n"
-        "  Dbl-tap button 2: Jump to side-specific ideal view\n"
-        "  Shift + button 1: Orbit camera around drill burr\n"
-        "  Shift + button 2: Reposition drill into view (outside volume; not a stroke)\n"
-        "  Ctrl + button 2: Dolly in\n"
-        "  Ctrl + button 1: Dolly out\n";
-
-    string text = status + session + keyboard + haptic;
+    vector<PauseViewEntry> items = buildPauseViewList();
+    if (items.empty()){
+        m_pauseViewIndex = 0;
+    }
+    else if (m_pauseViewIndex < 0){
+        m_pauseViewIndex = 0;
+    }
+    else if (m_pauseViewIndex >= static_cast<int>(items.size())){
+        m_pauseViewIndex = static_cast<int>(items.size()) - 1;
+    }
+    string viewList;
+    for (int i = 0; i < static_cast<int>(items.size()); i++){
+        const PauseViewEntry& e = items[i];
+        string marker = (i == m_pauseViewIndex) ? "  > " : "    ";
+        string state = e.isHome ? "" : (e.valid ? "  saved" : "  empty");
+        viewList += marker + e.label + state + "\n";
+    }
+    string text = status + session + viewsHeader + viewList + "\n" + controlHelpText(true);
     m_vrHudLabel->setText(text);
     m_panelManager.setText(m_vrHudLabel, text);
+}
+
+string afVolmetricDrillingPlugin::controlHelpText(bool paused) const
+{
+    // Action on the left, binding on the right — same pattern as a game
+    // pause / controls screen. Pause menu lists the keyboard debug recenter;
+    // the always-on overlay does not.
+    string s;
+    if (paused){
+        s +=
+            "MENU\n"
+            "  Select                 Up / Down  or  Stylus 2\n"
+            "  Confirm                Enter  or  Shift + Stylus 2\n"
+            "  Save to slot           Shift + Enter\n"
+            "  Resume                 Double-tap Stylus 1  or  Ctrl + P\n"
+            "  Recenter drill (debug) F9\n"
+            "\n";
+    }
+    s += "CONTROLS\n";
+    if (!paused){
+        s += "  Pause / Resume         Double-tap Stylus 1  or  Ctrl + P\n";
+    }
+    s +=
+        "  Camera clutch          Hold Stylus 1\n"
+        "  Device clutch          Hold Stylus 2\n"
+        "  Look                   Arrow Keys\n"
+        "  Roll                   Ctrl + Mouse Wheel\n"
+        "  Zoom in / out          Ctrl + Stylus 2 / 1\n"
+        "  Orbit around burr      Shift + Hold Stylus 2\n"
+        "  Recenter drill         Shift + Stylus 1\n"
+        "  Left / Right view      F3 / F4\n"
+        "  Quick roll L / R       F1 / F2\n";
+    return s;
 }
 
 void afVolmetricDrillingPlugin::setVrHudVisible(bool visible)
@@ -1032,6 +1460,13 @@ void afVolmetricDrillingPlugin::setVrHudVisible(bool visible)
     }
 
     if (visible){
+        vector<PauseViewEntry> items = buildPauseViewList();
+        if (items.empty()){
+            m_pauseViewIndex = 0;
+        }
+        else if (m_pauseViewIndex < 0 || m_pauseViewIndex >= static_cast<int>(items.size())){
+            m_pauseViewIndex = 0;
+        }
         refreshVrHudText();
     }
 
@@ -1052,47 +1487,6 @@ void afVolmetricDrillingPlugin::setVrHudVisible(bool visible)
          << " sim=" << (m_worldPtr ? m_worldPtr->getSimulationTime() : -1.0)
          << " | Pause menu " << (visible ? "ON" : "OFF")
          << " (Ctrl+P or dbl-click stylus button 1)" << endl;
-}
-
-void afVolmetricDrillingPlugin::saveCurrentAsTranstemporal(bool left)
-{
-    if (!m_mainCamera){
-        return;
-    }
-    cTransform T_home_inv = m_originalCameraTransform;
-    T_home_inv.invert();
-    cTransform T_rel = T_home_inv * m_mainCamera->getLocalTransform();
-    string side = left ? "LEFT" : "RIGHT";
-    if (left){
-        m_leftViewFromHome = T_rel;
-        m_leftViewSaved = true;
-    }
-    else{
-        m_rightViewFromHome = T_rel;
-        m_rightViewSaved = true;
-    }
-    m_customViewActive = true;
-    m_activeCameraRollDeg = 0.0;
-    saveTranstemporalViews();
-    cVector3d p = m_mainCamera->getLocalPos();
-    showNotice("Saved surgical " + side + " view\n" + transtemporalViewsPath()
-               + "\npos (" + to_string(p.x()) + ", " + to_string(p.y()) + ", " + to_string(p.z()) + ")");
-}
-
-void afVolmetricDrillingPlugin::applyTranstemporalView(bool left)
-{
-    bool saved = left ? m_leftViewSaved : m_rightViewSaved;
-    if (saved){
-        cTransform T_rel = left ? m_leftViewFromHome : m_rightViewFromHome;
-        m_mainCamera->setLocalTransform(m_originalCameraTransform * T_rel);
-        m_customViewActive = true;
-        m_activeCameraRollDeg = 0.0;
-        showNotice(string("Applied saved ") + (left ? "LEFT" : "RIGHT") + " surgical view");
-        return;
-    }
-    showNotice(string("No saved ") + (left ? "LEFT" : "RIGHT")
-               + " view yet.\nUse F1/F2 for a rough view, then Ctrl+Fn+"
-               + string(left ? "F3" : "F4") + " to save.");
 }
 
 string afVolmetricDrillingPlugin::findAnatomyAdfPathFromArgs(int argc, char** argv) const
@@ -1151,18 +1545,14 @@ void afVolmetricDrillingPlugin::applyLateralityStartupView()
     if (m_anatomyLaterality != "left" && m_anatomyLaterality != "right"){
         return;
     }
-    const bool left = (m_anatomyLaterality == "left");
-    const bool saved = left ? m_leftViewSaved : m_rightViewSaved;
-    if (saved){
-        cTransform T_rel = left ? m_leftViewFromHome : m_rightViewFromHome;
-        m_mainCamera->setLocalTransform(m_originalCameraTransform * T_rel);
-        m_customViewActive = true;
-        m_activeCameraRollDeg = 0.0;
-        showNotice(string("Loaded ") + (left ? "LEFT" : "RIGHT")
-                   + " saved view (laterality=" + m_anatomyLaterality + ")");
+    const string id = m_anatomyLaterality;
+    CanonicalView* v = findCanonicalView(id);
+    if (v && v->valid){
+        applyNamedView(id);
         return;
     }
     // Rough transtemporal presets (same as Fn+F1 / Fn+F2).
+    const bool left = (m_anatomyLaterality == "left");
     setCameraRoll(left ? 45.0 : 315.0);
     showNotice(string("Applied rough ") + (left ? "LEFT" : "RIGHT")
                + " view (no saved view; laterality=" + m_anatomyLaterality + ")");
@@ -1244,20 +1634,7 @@ void afVolmetricDrillingPlugin::initializeLabels()
     m_cameraPresetLabel->setTransparencyLevel(0.8);
     m_cameraPresetLabel->setCornerRadius(8, 8, 8, 8);
     m_cameraPresetLabel->setShowPanel(true);
-    m_cameraPresetLabel->setText(
-        "Ctrl+P: Pause menu\n"
-        "Fn+F1: Rough LEFT view\n"
-        "Fn+F2: Rough RIGHT view\n"
-        "Fn+F3: Load LEFT saved view\n"
-        "Fn+F4: Load RIGHT saved view\n"
-        "Ctrl+Fn+F3: Save LEFT view\n"
-        "Ctrl+Fn+F4: Save RIGHT view\n"
-        "Shift+Up / Ctrl+stylus btn2: Dolly in\n"
-        "Shift+Down / Ctrl+stylus btn1: Dolly out\n"
-        "Shift+stylus btn1: Orbit camera around burr\n"
-        "Dbl-click stylus button 1: Pause menu\n"
-        "Dbl-tap stylus button 2: Ideal laterality view\n"
-        "Shift+btn2 / F9 / Shift+LMB: Reposition drill in view");
+    m_cameraPresetLabel->setText(controlHelpText(false));
     m_panelManager.addPanel(m_cameraPresetLabel, 0.985, 0.03, PanelReferenceOrigin::LOWER_RIGHT, PanelReferenceType::NORMALIZED);
 
     m_noticeLabel = new cLabel(font);
@@ -1283,17 +1660,29 @@ void afVolmetricDrillingPlugin::keyboardUpdate(GLFWwindow *a_window, int a_key, 
         return;
     }
 
+    if (m_vrHudVisible && !ctrl && !alt){
+        if (a_action == GLFW_PRESS &&
+            (a_key == GLFW_KEY_UP || a_key == GLFW_KEY_DOWN ||
+             a_key == GLFW_KEY_LEFT || a_key == GLFW_KEY_RIGHT)){
+            int delta = (a_key == GLFW_KEY_UP || a_key == GLFW_KEY_LEFT) ? -1 : 1;
+            cyclePauseViewHighlight(delta);
+            refreshVrHudText();
+            return;
+        }
+        if (a_action == GLFW_PRESS && (a_key == GLFW_KEY_ENTER || a_key == GLFW_KEY_KP_ENTER)){
+            if (shift){
+                saveHighlightedPauseView();
+            }
+            else{
+                applyHighlightedPauseView();
+            }
+            refreshVrHudText();
+            return;
+        }
+    }
+
     if (ctrl && !alt){
-        // Fn is hardware-only; Ctrl+Fn+F3/F4 arrives as Ctrl+F3/F4.
-        if (a_action == GLFW_PRESS && a_key == GLFW_KEY_F3){
-            saveCurrentAsTranstemporal(true);
-            return;
-        }
-        else if (a_action == GLFW_PRESS && a_key == GLFW_KEY_F4){
-            saveCurrentAsTranstemporal(false);
-            return;
-        }
-        else if (a_action == GLFW_PRESS && a_key == GLFW_KEY_P){
+        if (a_action == GLFW_PRESS && a_key == GLFW_KEY_P){
             // Ctrl+P: pause / session menu on desktop + VR.
             setVrHudVisible(!m_vrHudVisible);
             return;
@@ -1466,21 +1855,6 @@ void afVolmetricDrillingPlugin::keyboardUpdate(GLFWwindow *a_window, int a_key, 
             m_drillManager.reset();
         }
     }
-    else if (shift && !ctrl && !alt){
-        if (a_action == GLFW_PRESS && a_key == GLFW_KEY_F3){
-            saveCurrentAsTranstemporal(true);
-        }
-        else if (a_action == GLFW_PRESS && a_key == GLFW_KEY_F4){
-            saveCurrentAsTranstemporal(false);
-        }
-        // Dolly along the current look axis (does not change FOV or orientation)
-        else if (a_key == GLFW_KEY_UP){
-            dollyCamera(0.15);
-        }
-        else if (a_key == GLFW_KEY_DOWN){
-            dollyCamera(-0.15);
-        }
-    }
     else if (alt && !ctrl){
         // Toggle Volume Smoothing
         if (a_key == GLFW_KEY_S){
@@ -1527,10 +1901,24 @@ void afVolmetricDrillingPlugin::keyboardUpdate(GLFWwindow *a_window, int a_key, 
             setCameraRoll(315);
         }
         else if (a_action == GLFW_PRESS && a_key == GLFW_KEY_F3) {
-            applyTranstemporalView(true);
+            applyNamedView("left");
         }
         else if (a_action == GLFW_PRESS && a_key == GLFW_KEY_F4) {
-            applyTranstemporalView(false);
+            applyNamedView("right");
+        }
+
+        // Orbit around the current look-at. Hold for GLFW_REPEAT.
+        else if ((a_action == GLFW_PRESS || a_action == GLFW_REPEAT) && a_key == GLFW_KEY_UP) {
+            nudgeCameraOrbitPitch(2.5);
+        }
+        else if ((a_action == GLFW_PRESS || a_action == GLFW_REPEAT) && a_key == GLFW_KEY_DOWN) {
+            nudgeCameraOrbitPitch(-2.5);
+        }
+        else if ((a_action == GLFW_PRESS || a_action == GLFW_REPEAT) && a_key == GLFW_KEY_RIGHT) {
+            nudgeCameraOrbitYaw(2.5);
+        }
+        else if ((a_action == GLFW_PRESS || a_action == GLFW_REPEAT) && a_key == GLFW_KEY_LEFT) {
+            nudgeCameraOrbitYaw(-2.5);
         }
 
         // option - reduce size along X axis
@@ -1574,38 +1962,6 @@ void afVolmetricDrillingPlugin::keyboardUpdate(GLFWwindow *a_window, int a_key, 
             double value = m_voxelObj->getQuality();
             m_voxelObj->setQuality(value + 0.01);
             cout << "> Quality set to " << cStr(m_voxelObj->getQuality(), 1) << "                            \r";
-        }
-
-        // option - toggle vertical mirroring
-        else if (a_key == GLFW_KEY_UP) {
-            double value = m_voxelObj->getOpacityThreshold();
-            m_voxelObj->setOpacityThreshold(value + 0.01);
-            cout << "> Opacity Threshold set to " << cStr(m_voxelObj->getOpacityThreshold(), 1)
-                 << "                            \n";
-        }
-
-        // option - toggle vertical mirroring
-        else if (a_key == GLFW_KEY_DOWN) {
-            double value = m_voxelObj->getOpacityThreshold();
-            m_voxelObj->setOpacityThreshold(value - 0.01);
-            cout << "> Opacity Threshold set to " << cStr(m_voxelObj->getOpacityThreshold(), 1)
-                 << "                            \n";
-        }
-
-        // option - toggle vertical mirroring
-        else if (a_key == GLFW_KEY_RIGHT) {
-            double value = m_voxelObj->getIsosurfaceValue();
-            m_voxelObj->setIsosurfaceValue(value + 0.01);
-            cout << "> Isosurface Threshold set to " << cStr(m_voxelObj->getIsosurfaceValue(), 1)
-                 << "                            \n";
-        }
-
-        // option - toggle vertical mirroring
-        else if (a_key == GLFW_KEY_LEFT) {
-            double value = m_voxelObj->getIsosurfaceValue();
-            m_voxelObj->setIsosurfaceValue(value - 0.01);
-            cout << "> Isosurface Threshold set to " << cStr(m_voxelObj->getIsosurfaceValue(), 1)
-                 << "                            \n";
         }
 
         // option - toggle vertical mirroring
@@ -1746,13 +2102,8 @@ void afVolmetricDrillingPlugin::keyboardUpdate(GLFWwindow *a_window, int a_key, 
 
 
 void afVolmetricDrillingPlugin::mouseBtnsUpdate(GLFWwindow *a_window, int a_button, int a_action, int a_modes){
-    if (a_button == GLFW_MOUSE_BUTTON_LEFT && a_action == GLFW_PRESS){
-        const bool shift = ((a_modes & GLFW_MOD_SHIFT) != 0) || isShiftHeld();
-        if (shift){
-            requestDrillReposition();
-            return;
-        }
-    }
+    (void)a_window;
+    (void)a_modes;
     if (a_button == GLFW_MOUSE_BUTTON_MIDDLE){
         m_arcballMouseDown = (a_action == GLFW_PRESS);
         if (m_arcballMouseDown && m_mainCamera){
@@ -1769,6 +2120,16 @@ void afVolmetricDrillingPlugin::mouseBtnsUpdate(GLFWwindow *a_window, int a_butt
 
 void afVolmetricDrillingPlugin::mouseScrollUpdate(GLFWwindow *a_window, double x_pos, double y_pos)
 {
+    (void)x_pos;
+    if (!isCtrlHeld() || m_vrHudVisible){
+        return;
+    }
+    if (fabs(y_pos) < 1e-6){
+        return;
+    }
+    // AMBF already dollied along look; undo that so roll keeps position.
+    undoAmbfWheelDolly(a_window, y_pos);
+    nudgeCameraRoll(-5.0 * y_pos);
 }
 
 void afVolmetricDrillingPlugin::reset(){

@@ -99,6 +99,26 @@ volume26:
   icon_path: ./assets/nasbs_ms53f.png
   name: NASBS SM50M RT
   description: 'NASBS SM50M RT: NASBS temporal bone volume (right ear).'
+volume27:
+  adf_path: ../../ADF/volume_EMMJ5MW1_114334.yaml
+  icon_path: ./assets/EMMJ5MW1_114334.png
+  name: volume_EMMJ5MW1_114334
+  description: 'volume_EMMJ5MW1_114334: DG tumor temporal bone CT volume (right ear).'
+volume28:
+  adf_path: ../../ADF/volume_EMMJ5MW1_114334_nodura.yaml
+  icon_path: ./assets/EMMJ5MW1_114334_nodura.png
+  name: volume_EMMJ5MW1_114334_nodura
+  description: 'volume_EMMJ5MW1_114334_nodura: DG tumor temporal bone CT volume (right ear, no dura).'
+volume29:
+  adf_path: ../../ADF/volume_EMMJ5MW1_114334_raw.yaml
+  icon_path: ./assets/EMMJ5MW1_114334_raw.png
+  name: volume_EMMJ5MW1_114334_raw
+  description: 'volume_EMMJ5MW1_114334_raw: DG tumor temporal bone CT volume (right ear, no dura, raw/staircased).'
+volume30:
+  adf_path: ../../ADF/volume_EMMJ5MW1_114334_smoothed.yaml
+  icon_path: ./assets/EMMJ5MW1_114334_smoothed.png
+  name: volume_EMMJ5MW1_114334_smoothed
+  description: 'volume_EMMJ5MW1_114334_smoothed: DG tumor temporal bone CT volume (right ear, no dura, smoothed DVR).'
 volume3:
   adf_path: ../../ADF/volume_256_RT147.yaml
   icon_path: ./assets/RT147.png
@@ -158,3 +178,7 @@ volumes:
 - volume24
 - volume25
 - volume26
+- volume27
+- volume28
+- volume29
+- volume30

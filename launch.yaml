@@ -21,3 +21,7 @@ multibody configs:
   - "ADF/gaze_marker.yaml" #7
   - '/home/amunawa2/volumetric_drilling_VRE/ADF/marker.yaml' #8
   - '/home/amunawa2/volumetric_drilling_VRE/ADF/marker_checkerboard.yaml' #9
+  - "ADF/volume_EMMJ5MW1_114334.yaml" #10
+  - "ADF/volume_EMMJ5MW1_114334_nodura.yaml" #11
+  - "ADF/volume_EMMJ5MW1_114334_raw.yaml" #12
+  - "ADF/volume_EMMJ5MW1_114334_smoothed.yaml" #13

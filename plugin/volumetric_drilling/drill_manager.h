@@ -109,6 +109,9 @@ public:
 
     void showOnlyActive();
 
+    // Scale the unit-radius fluted burr mesh to the active drill diameter.
+    void applyBurrVisualScale();
+
     bool getOverrideControl(){return m_overrideControl;}
 
     void setOverrideControl(bool val);
@@ -149,7 +152,14 @@ public:
     // A map of drill burr names and their sizes in simulatio
     double m_units_mmToSim;
 
-    cShapeSphere* m_burrMesh;
+    // Visual only. Cutting radius stays on the tool cursor sphere.
+    cMultiMesh* m_burrMesh = nullptr;
+
+    // Geometric radius of m_burrMesh after the last applyBurrVisualScale().
+    double m_burrVisualRadius = 1.0;
+
+    // Accumulated spin about the drill +X axis, in radians.
+    double m_burrSpinAngle = 0.0;
 
     bool m_show = true;
 
@@ -168,7 +178,7 @@ public:
 
     bool m_deviceClutch = false;
 
-    // Shift + cam clutch (stylus btn 1): orbit camera around the drill burr.
+    // Shift + stylus button 2: orbit camera around the drill burr.
     bool m_camOrbitBurr = false;
 
     cLabel* m_sizeLabel;
@@ -185,7 +195,7 @@ public:
 
     void setAudioPitch(double pitch);
 
-    bool m_isOn;
+    bool m_isOn = false;
 
     // toggles whether the drill mesh should move slowly towards the followSphere
     // or make a sudden jump

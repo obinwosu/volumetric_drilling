@@ -1,0 +1,14 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=FIVRS
+GenericName=FIVRS
+Comment=Launch FIVRS
+Exec=/home/amunawa2/obi_dev/volumetric_drilling_VRE/scripts/study_gui/launch_study_gui.sh
+Path=/home/amunawa2/obi_dev/volumetric_drilling_VRE/scripts/study_gui
+Icon=/home/amunawa2/obi_dev/volumetric_drilling_VRE/scripts/study_gui/assets/fivrs_icon.png
+Terminal=false
+Categories=Education;
+Keywords=fivrs;drilling;study;simulator;ambf;
+StartupNotify=true
+StartupWMClass=fivrs

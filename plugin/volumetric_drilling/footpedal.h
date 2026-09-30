@@ -48,7 +48,7 @@
 enum class FootPedalJoystickMap{
     DRILL_TYPE = 0,       // Left button
     CHANGE_BURR_SIZE = 1, // Middle button
-    START_STOP = 2        // Right button (latches drill on/off)
+    START_STOP = 2        // Right button (not used to run the drill)
 };
 
 // Keyboard button mappings (for FootSwitch) - using high key codes to avoid conflicts
@@ -75,8 +75,6 @@ public:
 
 private:
     bool m_burrChangeBtnPrevState = false;
-    bool m_drillBtnPrevState = false;
-    bool m_drillLatched = false;
     
     // Current states for both joystick and keyboard mappings
     bool m_camClutchState = false;

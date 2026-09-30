@@ -40,6 +40,41 @@ def read_adf_laterality(adf_path):
     return None
 
 
+def canonical_views_path():
+    return pathlib.Path(__file__).resolve().parent / ".." / ".." / "ADF" / "world" / "canonical_views.yaml"
+
+
+def load_canonical_views():
+    """Return list of dicts with id, label, laterality, valid from canonical_views.yaml."""
+    path = canonical_views_path()
+    try:
+        with open(path, "r") as f:
+            data = yaml.safe_load(f)
+    except Exception:
+        return []
+    if not isinstance(data, dict):
+        return []
+    views = data.get("views") or []
+    out = []
+    if not isinstance(views, list):
+        return out
+    for item in views:
+        if not isinstance(item, dict):
+            continue
+        vid = str(item.get("id", "")).strip()
+        if not vid:
+            continue
+        lat = str(item.get("laterality", "")).strip().lower()
+        label = str(item.get("label", "")).strip() or vid
+        out.append({
+            "id": vid,
+            "label": label,
+            "laterality": lat,
+            "valid": bool(item.get("valid", False)),
+        })
+    return out
+
+
 MIDNIGHT_OCEAN_STYLE = """
 QWidget {
     background-color: #0B1C2C;
@@ -200,6 +235,8 @@ class Ui(QtWidgets.QWidget):
         self.label_preview_icon = self.findChild(QtWidgets.QLabel, "label_preview_icon")
         self.label_preview_description = self.findChild(QtWidgets.QLabel, "label_preview_description")
         self.label_preview_laterality = self.findChild(QtWidgets.QLabel, "label_preview_laterality")
+        self.combo_canonical_view = self.findChild(QtWidgets.QComboBox, "combo_canonical_view")
+        self._canonical_views = load_canonical_views()
 
         self.anatomy_button_group = QButtonGroup(self)
         anatomy_container = QtWidgets.QWidget()
@@ -471,6 +508,8 @@ class Ui(QtWidgets.QWidget):
                 self.active_participant_name() or "(none)",
                 "--session_anatomy",
                 self.active_volume_name or "",
+                "--startup_view",
+                self.selected_startup_view_id(),
             ]
             self._current_args = args
             if self.check_video_record.isChecked():
@@ -541,6 +580,7 @@ class Ui(QtWidgets.QWidget):
             self.label_preview_icon.setPixmap(QPixmap())
             self.label_preview_description.setText("")
             self.label_preview_laterality.setText("Laterality: —")
+            self.refresh_canonical_view_combo(None)
             return
         pixmap = QPixmap(str(vinfo.icon_path))
         if not pixmap.isNull():
@@ -562,6 +602,34 @@ class Ui(QtWidgets.QWidget):
             self.label_preview_laterality.setText(f"Laterality: {lat.upper()}")
         else:
             self.label_preview_laterality.setText("Laterality: unknown")
+        self.refresh_canonical_view_combo(lat)
+
+    def refresh_canonical_view_combo(self, laterality):
+        combo = self.combo_canonical_view
+        if combo is None:
+            return
+        prev = combo.currentData()
+        combo.blockSignals(True)
+        combo.clear()
+        combo.addItem("Default (laterality)", "default")
+        combo.addItem("Home", "home")
+        lat = (laterality or "").strip().lower()
+        for view in self._canonical_views:
+            vlat = view.get("laterality") or ""
+            if lat in ("left", "right") and vlat in ("left", "right") and vlat != lat:
+                continue
+            suffix = "" if view.get("valid") else " [empty]"
+            combo.addItem(view["label"] + suffix, view["id"])
+        idx = combo.findData(prev) if prev else -1
+        combo.setCurrentIndex(idx if idx >= 0 else 0)
+        combo.blockSignals(False)
+
+    def selected_startup_view_id(self):
+        combo = self.combo_canonical_view
+        if combo is None:
+            return "default"
+        data = combo.currentData()
+        return data if data else "default"
 
     def radio_button_volume_selection(self):
         button = self.sender()
@@ -675,6 +743,8 @@ class Ui(QtWidgets.QWidget):
 
 
 app = QtWidgets.QApplication(sys.argv)
+app.setApplicationName("FIVRS")
+app.setDesktopFileName("fivrs")
 app.setStyleSheet(MIDNIGHT_OCEAN_STYLE)
 _app_font = QFont()
 _app_font.setPointSize(14)

@@ -128,11 +128,24 @@ int DrillManager::init(afWorldPtr a_worldPtr, CameraPanelManager* a_panelManager
 
     string drill_matcap = var_map["dm"].as<string>();
 
-    m_burrMesh = new cShapeSphere(m_activeDrill->m_size * 0.5);
-    m_burrMesh->setRadius(m_activeDrill->m_size * 0.5);
-    m_burrMesh->m_material->setBlack();
-    m_burrMesh->m_material->setShininess(0);
-    m_burrMesh->m_material->m_specular.set(0, 0, 0);
+    string file_path = __FILE__;
+    string current_filepath = file_path.substr(0, file_path.rfind("/"));
+
+    m_burrMesh = new cMultiMesh();
+    string burrMeshPath = current_filepath + "/../../ADF/meshes/high_res/fluted_burr.obj";
+    if (m_burrMesh->loadFromFile(burrMeshPath)){
+        // Keep the authored hard edge normals. Smoothing them rounds the cutting lips
+        // and makes the head look smaller than the old sphere.
+        m_burrVisualRadius = 1.0;
+        applyBurrVisualScale();
+        cerr << "INFO! LOADED FLUTED BURR " << burrMeshPath << endl;
+    }
+    else{
+        cerr << "FAILED TO LOAD FLUTED BURR FROM " << burrMeshPath << endl;
+    }
+    m_burrMesh->m_material->setWhite();
+    m_burrMesh->m_material->m_specular.set(0.75, 0.75, 0.75);
+    m_burrMesh->m_material->setShininess(80);
     m_burrMesh->setShowEnabled(true);
 
     a_worldPtr->addSceneObjectToWorld(m_burrMesh);
@@ -147,9 +160,6 @@ int DrillManager::init(afWorldPtr a_worldPtr, CameraPanelManager* a_panelManager
     // Set up voxels_removed publisher
     m_drillingPub = new DrillingPublisher(a_worldPtr->getNamespace(), "/plugin/volumetric_drilling");
 
-    string file_path = __FILE__;
-    string current_filepath = file_path.substr(0, file_path.rfind("/"));
-
     cTexture2dPtr drillMatCap = cTexture2d::create();
     string drillMatcapFilepath = current_filepath + "/../../resources/matcap/" + drill_matcap;
     if(drillMatCap->loadFromFile(drillMatcapFilepath)){
@@ -161,6 +171,28 @@ int DrillManager::init(afWorldPtr a_worldPtr, CameraPanelManager* a_panelManager
                     m_drills[di]->m_rigidBody->getVisualObject()->getMesh(mi)->m_metallicTexture->setTextureUnit(GL_TEXTURE3);
                 }
                 m_drills[di]->m_rigidBody->getShaderProgram()->setUniformi("uMatcapMap", C_TU_METALLIC);
+            }
+        }
+        if (m_burrMesh){
+            cShaderProgramPtr burrShader = nullptr;
+            for (int di = 0; di < (int)m_drills.size(); di++){
+                burrShader = m_drills[di]->m_rigidBody->getShaderProgram();
+                if (burrShader){
+                    break;
+                }
+            }
+            if (burrShader){
+                m_burrMesh->setShaderProgram(burrShader, true);
+                burrShader->setUniformi("uMatcapMap", C_TU_METALLIC);
+                for (int mi = 0; mi < m_burrMesh->getNumMeshes(); mi++){
+                    cMesh* mesh = m_burrMesh->getMesh(mi);
+                    if (!mesh){
+                        continue;
+                    }
+                    mesh->setShaderProgram(burrShader);
+                    mesh->m_metallicTexture = drillMatCap;
+                    mesh->m_metallicTexture->setTextureUnit(GL_TEXTURE3);
+                }
             }
         }
     }
@@ -237,15 +269,41 @@ void DrillManager::update(double dt)
                 cVector3d camPos = T_c_w.getLocalPos();
                 cVector3d offset = camPos - pivot;
                 double dist = offset.length();
-                if (dist > 1e-4){
+                if (dist > 1e-4 &&
+                    std::isfinite(m_V_i.x()) && std::isfinite(m_V_i.y()) && std::isfinite(m_V_i.z())){
                     cVector3d right = m_mainCamera->getRightVector();
                     cVector3d up = m_mainCamera->getUpVector();
-                    if (right.length() > 1e-6 && up.length() > 1e-6 &&
-                        cZero(right.x()) == false){
+                    if (right.length() > 1e-6 && up.length() > 1e-6){
                         right.normalize();
                         up.normalize();
-                        if (!right.x() && !right.y() && !right.z()){
-                            // placeholder to satisfy unused; real NaN check below
+                        double yaw = -m_V_i.dot(right) / dist;
+                        double pitch = m_V_i.dot(up) / dist;
+                        // Avoid flipping through the poles (offset parallel to up).
+                        cVector3d offsetDir = offset / dist;
+                        if (fabs(offsetDir.dot(up)) > 0.98){
+                            pitch = 0.0;
+                        }
+                        cMatrix3d R;
+                        R.identity();
+                        if (fabs(yaw) > 1e-12){
+                            cMatrix3d Ry;
+                            Ry.setAxisAngleRotationRad(up, yaw);
+                            R = Ry * R;
+                        }
+                        if (fabs(pitch) > 1e-12){
+                            cMatrix3d Rp;
+                            Rp.setAxisAngleRotationRad(right, pitch);
+                            R = Rp * R;
+                        }
+                        // Rotate the whole view around the burr. Forcing the look
+                        // target onto the burr recenters it and reads as a jump.
+                        cVector3d lookAt = m_mainCamera->getTargetPosLocal();
+                        cVector3d newPos = pivot + R * offset;
+                        cVector3d newLook = pivot + R * (lookAt - pivot);
+                        cVector3d newUp = R * up;
+                        if (newUp.length() > 1e-6 && (newPos - newLook).lengthsq() > 1e-8){
+                            newUp.normalize();
+                            m_mainCamera->setView(newPos, newLook, newUp);
                         }
                     }
                 }
@@ -268,7 +326,21 @@ void DrillManager::update(double dt)
         updatePoseFromCursors();
 //    }
 
-    m_burrMesh->setLocalTransform(m_activeDrill->m_rigidBody->getLocalTransform());
+    if (m_burrMesh && m_activeDrill && m_activeDrill->m_rigidBody){
+        if (m_isOn){
+            // Four visible turns per second. Real burr RPM would alias at this frame rate.
+            const double spinRadPerSec = 4.0 * 6.283185307179586;
+            m_burrSpinAngle += dt * spinRadPerSec;
+            if (m_burrSpinAngle > 6.283185307179586){
+                m_burrSpinAngle = std::fmod(m_burrSpinAngle, 6.283185307179586);
+            }
+        }
+        cTransform burrPose = m_activeDrill->m_rigidBody->getLocalTransform();
+        cMatrix3d spin;
+        spin.setAxisAngleRotationRad(cVector3d(1.0, 0.0, 0.0), m_burrSpinAngle);
+        burrPose.setLocalRot(burrPose.getLocalRot() * spin);
+        m_burrMesh->setLocalTransform(burrPose);
+    }
 
     if (m_isOn && m_audioSource){
         if (m_audioState == AudioState::STOPPED){
@@ -696,9 +768,7 @@ bool DrillManager::setDrillSizeMm(int burrSizeMm)
         if (m_drills[di]->m_name == targetName){
             m_activeDrillIdx = di;
             m_activeDrill = m_drills[di];
-            if (m_burrMesh){
-                m_burrMesh->setRadius(m_activeDrill->m_size * 0.5);
-            }
+            applyBurrVisualScale();
             if (!m_toolCursorList.empty() && m_toolCursorList[0]){
                 m_toolCursorList[0]->setRadius(m_activeDrill->m_size * 0.5);
             }
@@ -717,7 +787,7 @@ void DrillManager::cycleDrillTypes(){
     m_activeDrillIdx = (m_activeDrillIdx - 1) % m_drills.size();
     m_activeDrill = m_drills[m_activeDrillIdx];
     m_toolCursorList[0]->setRadius(m_activeDrill->m_size * 0.5);
-    m_burrMesh->setRadius(m_activeDrill->m_size * 0.5);
+    applyBurrVisualScale();
     cout << "Drill Type changed to " << m_activeDrill->m_name << endl;
     m_panelManager->setText(m_sizeLabel, "Drill Type: " + m_activeDrill->m_name);
 
@@ -726,6 +796,30 @@ void DrillManager::cycleDrillTypes(){
 
     double sim_time = m_activeDrill->m_rigidBody->getCurrentTimeStamp();
     m_drillingPub->publishDrillSize((int)(m_activeDrill->m_size / m_units_mmToSim), sim_time);
+}
+
+void DrillManager::applyBurrVisualScale()
+{
+    if (!m_burrMesh || !m_activeDrill){
+        return;
+    }
+    double newR = m_activeDrill->m_size * 0.5;
+    if (newR < 1e-8 || m_burrVisualRadius < 1e-8){
+        return;
+    }
+    if (fabs(newR - m_burrVisualRadius) > 1e-8){
+        m_burrMesh->scale(newR / m_burrVisualRadius);
+        // The matcap shader draws a vertex buffer. scale() updates CPU
+        // positions only; the buffer must be flagged or the flutes stay put.
+        for (int mi = 0; mi < m_burrMesh->getNumMeshes(); mi++){
+            cMesh* mesh = m_burrMesh->getMesh(mi);
+            if (mesh && mesh->m_vertices){
+                mesh->m_vertices->m_flagPositionData = true;
+                mesh->markForUpdate(false);
+            }
+        }
+        m_burrVisualRadius = newR;
+    }
 }
 
 void DrillManager::showOnlyActive(){

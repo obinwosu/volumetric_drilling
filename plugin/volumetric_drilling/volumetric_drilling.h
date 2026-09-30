@@ -50,6 +50,8 @@
 #include "drill_manager.h"
 #include "video_recording_controller.h"
 
+#include <vector>
+
 using namespace std;
 using namespace ambf;
 
@@ -85,12 +87,40 @@ protected:
     // Move main_camera along the current look axis. Positive = dolly in (keep orientation).
     void dollyCamera(double distanceTowardVolume);
 
-    string transtemporalViewsPath();
-    void loadTranstemporalViews();
-    void saveTranstemporalViews();
-    void saveCurrentAsTranstemporal(bool left);
-    void applyTranstemporalView(bool left);
-    // Apply saved or rough transtemporal view for anatomy laterality on startup.
+    struct CanonicalView {
+        string id;
+        string label;
+        string laterality; // "left" or "right"
+        bool valid = false;
+        cTransform T_rel;
+    };
+
+    struct PauseViewEntry {
+        string id;      // "home" or CanonicalView.id
+        string label;
+        bool valid = false;
+        bool isHome = false;
+    };
+
+    string canonicalViewsPath();
+    void loadCanonicalViews();
+    void saveCanonicalViews();
+    CanonicalView* findCanonicalView(const string& id);
+    void saveCurrentIntoView(const string& id);
+    bool applyNamedView(const string& id);
+    void applyHomeView();
+    void applyStartupView();
+    void nudgeCameraRoll(double clockwiseDeg);
+    // Yaw-orbit around the current look-at, about camera up (keeps roll).
+    void nudgeCameraOrbitYaw(double rightDeg);
+    // Pitch-orbit around the current look-at, about camera right.
+    void nudgeCameraOrbitPitch(double upDeg);
+    // AMBF scroll always dollies first; reverse that when we consume the wheel.
+    void undoAmbfWheelDolly(GLFWwindow* a_window, double y_pos);
+    vector<PauseViewEntry> buildPauseViewList() const;
+    void applyHighlightedPauseView();
+    void saveHighlightedPauseView();
+    // Apply saved or rough view for anatomy laterality (startup / F3-F4).
     void applyLateralityStartupView();
     string findAnatomyAdfPathFromArgs(int argc, char** argv) const;
     string readLateralityFromAdf(const string& adfPath) const;
@@ -100,6 +130,8 @@ protected:
     void ensurePauseMenuLabel();
     void setVrHudVisible(bool visible);
     void refreshVrHudText();
+    string controlHelpText(bool paused) const;
+    void cyclePauseViewHighlight(int delta);
     // True if Ctrl is held system-wide (works even when study_gui / VR has focus).
     bool isCtrlHeld() const;
     // True if Shift is held system-wide (works even when study_gui / VR has focus).
@@ -182,10 +214,9 @@ private:
     bool m_rightMouseDown = false;
     cMatrix3d m_rightDragRot;
     cVector3d m_preservedUp;
-    cTransform m_leftViewFromHome;
-    cTransform m_rightViewFromHome;
-    bool m_leftViewSaved = false;
-    bool m_rightViewSaved = false;
+    vector<CanonicalView> m_canonicalViews;
+    string m_startupViewId;
+    int m_pauseViewIndex = 0;
     string m_anatomyLaterality; // "left", "right", or empty
     string m_sessionUser;       // from study GUI --session_user
     string m_sessionAnatomy;    // from study GUI --session_anatomy
@@ -200,7 +231,6 @@ private:
     bool m_btn1Prev = false;
     double m_btn1LastClickTime = -1.0;
     bool m_btn2Prev = false;
-    double m_btn2LastClickTime = -1.0;
 };
 
 

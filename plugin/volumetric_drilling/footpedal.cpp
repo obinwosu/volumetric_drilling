@@ -47,15 +47,8 @@ bool FootPedal::isDrillOn()
         return getButtonState(static_cast<int>(FootPedalKeyboardMap::BURR_STATE));
     }
 
-    // Right button: start/stop latch. Big analog pedal: hold-to-drill (rest ~ -1, pressed toward +1).
-    const bool startStopDown = getButtonState(static_cast<int>(FootPedalJoystickMap::START_STOP));
-    if (startStopDown && !m_drillBtnPrevState){
-        m_drillLatched = !m_drillLatched;
-    }
-    m_drillBtnPrevState = startStopDown;
-
-    const bool analogPressed = getPedalState(0) > -0.5;
-    return m_drillLatched || analogPressed;
+    // Hold the big analog pedal. Rest is about -1; a reading of 0 is not a press.
+    return getPedalState(0) > 0.0;
 }
 
 bool FootPedal::isChangeBurrSizePressed(){
