@@ -48,6 +48,7 @@
 #include <cctype>
 #include <filesystem>
 #include <fstream>
+#include <iomanip>
 #include <iostream>
 #include <sstream>
 
@@ -230,12 +231,22 @@ int afVolmetricDrillingPlugin::init(int argc, char **argv, const afWorldPtr a_af
 
 
 
+    // Dark operating room. The microscope beam is the only light, so empty
+    // space around the bone stays black at every working distance.
     cBackground* background = new cBackground();
-    background->setCornerColors(cColorf(1.0f, 1.0f, 1.0f),
-                                cColorf(1.0f, 1.0f, 1.0f),
-                                cColorf(0.6f, 0.6f, 0.6f),
-                                cColorf(0.6f, 0.6f, 0.6f));
+    background->setCornerColors(cColorf(0.0f, 0.0f, 0.0f),
+                                cColorf(0.0f, 0.0f, 0.0f),
+                                cColorf(0.0f, 0.0f, 0.0f),
+                                cColorf(0.0f, 0.0f, 0.0f));
     m_mainCamera->getBackLayer()->addChild(background);
+    if (m_stereoCamera){
+        cBackground* stereoBackground = new cBackground();
+        stereoBackground->setCornerColors(cColorf(0.0f, 0.0f, 0.0f),
+                                          cColorf(0.0f, 0.0f, 0.0f),
+                                          cColorf(0.0f, 0.0f, 0.0f),
+                                          cColorf(0.0f, 0.0f, 0.0f));
+        m_stereoCamera->getBackLayer()->addChild(stereoBackground);
+    }
 
     if (m_footpedal.init(footpedal_fd) != -1){
         cerr << "INFO! FOUND FOOTPEDAL INTERFACE " << footpedal_fd << endl;
@@ -288,6 +299,7 @@ void afVolmetricDrillingPlugin::graphicsUpdate(){
     m_volumeObject->getShaderProgram()->setUniformi("shadowMap", C_TU_SHADOWMAP);
     m_volumeObject->getShaderProgram()->setUniformf("uAlphaThreshold", 0.85);
     m_volumeObject->getShaderProgram()->setUniformi("uEnableDVR", 1);
+    applyVolumeLightingUniforms();
 
     static double last_time = 0.0;
     double now = m_worldPtr->getWallTime();
@@ -1419,7 +1431,12 @@ string afVolmetricDrillingPlugin::controlHelpText(bool paused) const
         "  Orbit around burr      Shift + Hold Stylus 2\n"
         "  Recenter drill         Shift + Stylus 1\n"
         "  Left / Right view      F3 / F4\n"
-        "  Quick roll L / R       F1 / F2\n";
+        "  Quick roll L / R       F1 / F2\n"
+        "  Specular legacy/new    F5\n"
+        "  Shininess / strength   [ ]   /   - =\n"
+        "  Attenuation none/mild  F6        , . linear\n"
+        "  Beam narrower / wider  F7 / F8\n"
+        "  Beam softer / tighter  ; / '\n";
     return s;
 }
 
@@ -1575,6 +1592,35 @@ void afVolmetricDrillingPlugin::mousePosUpdate(GLFWwindow *a_window, double x_po
     // Right-mouse: undo FPS snap; do not remap to a new action.
     if (m_rightMouseDown){
         m_mainCamera->setLocalRot(m_rightDragRot);
+    }
+}
+
+void afVolmetricDrillingPlugin::applyVolumeLightingUniforms()
+{
+    if (!m_volumeObject){
+        return;
+    }
+    cShaderProgramPtr shader = m_volumeObject->getShaderProgram();
+    if (shader == nullptr){
+        return;
+    }
+
+    shader->setUniformi("uAttenuationMode", m_attenuationMode);
+    shader->setUniformf("uAttConstant", (float)m_attConstant);
+    shader->setUniformf("uAttLinear", (float)m_attLinear);
+    shader->setUniformf("uAttQuadratic", (float)m_attQuadratic);
+    shader->setUniformf("uAttClampMin", (float)m_attClampMin);
+    shader->setUniformf("uAttClampMax", (float)m_attClampMax);
+    shader->setUniformi("uUseRevisedSpecular", m_revisedSpecular ? 1 : 0);
+    shader->setUniformf("uSpecularStrength", (float)m_specularStrength);
+    shader->setUniformf("uShininess", (float)m_shininess);
+    shader->setUniformf("uSpotFocus", (float)m_spotFocus);
+
+    if (m_worldPtr){
+        afLightPtr light = m_worldPtr->getLight("light1", true);
+        if (light){
+            light->setCutOffAngle(m_spotCutoffRad);
+        }
     }
 }
 
@@ -1905,6 +1951,104 @@ void afVolmetricDrillingPlugin::keyboardUpdate(GLFWwindow *a_window, int a_key, 
         }
         else if (a_action == GLFW_PRESS && a_key == GLFW_KEY_F4) {
             applyNamedView("right");
+        }
+        else if (a_action == GLFW_PRESS && a_key == GLFW_KEY_F5) {
+            m_revisedSpecular = !m_revisedSpecular;
+            if (m_revisedSpecular){
+                ostringstream msg;
+                msg << "Specular revised  strength " << fixed << setprecision(2)
+                    << m_specularStrength << "  shininess " << setprecision(0) << m_shininess;
+                showNotice(msg.str());
+            }
+            else{
+                showNotice("Specular legacy  strength 1  shininess 64");
+            }
+        }
+        else if (a_action == GLFW_PRESS && a_key == GLFW_KEY_F6) {
+            m_attenuationMode = (m_attenuationMode == 0) ? 1 : 0;
+            if (m_attenuationMode == 0){
+                showNotice("Attenuation none  (brightness does not change with distance)");
+            }
+            else{
+                ostringstream msg;
+                msg << "Attenuation mild  linear " << fixed << setprecision(3) << m_attLinear
+                    << "  clamp " << setprecision(2) << m_attClampMin << " to " << m_attClampMax;
+                showNotice(msg.str());
+            }
+        }
+        else if ((a_action == GLFW_PRESS || a_action == GLFW_REPEAT) && a_key == GLFW_KEY_LEFT_BRACKET) {
+            m_shininess = cClamp(m_shininess - 4.0, 1.0, 128.0);
+            m_revisedSpecular = true;
+            ostringstream msg;
+            msg << "Shininess " << fixed << setprecision(0) << m_shininess
+                << "  (higher = tighter hotspot)";
+            showNotice(msg.str(), 1.5);
+        }
+        else if ((a_action == GLFW_PRESS || a_action == GLFW_REPEAT) && a_key == GLFW_KEY_RIGHT_BRACKET) {
+            m_shininess = cClamp(m_shininess + 4.0, 1.0, 128.0);
+            m_revisedSpecular = true;
+            ostringstream msg;
+            msg << "Shininess " << fixed << setprecision(0) << m_shininess
+                << "  (higher = tighter hotspot)";
+            showNotice(msg.str(), 1.5);
+        }
+        else if ((a_action == GLFW_PRESS || a_action == GLFW_REPEAT) && a_key == GLFW_KEY_MINUS) {
+            m_specularStrength = cClamp(m_specularStrength - 0.05, 0.0, 2.0);
+            m_revisedSpecular = true;
+            ostringstream msg;
+            msg << "Specular strength " << fixed << setprecision(2) << m_specularStrength;
+            showNotice(msg.str(), 1.5);
+        }
+        else if ((a_action == GLFW_PRESS || a_action == GLFW_REPEAT) && a_key == GLFW_KEY_EQUAL) {
+            m_specularStrength = cClamp(m_specularStrength + 0.05, 0.0, 2.0);
+            m_revisedSpecular = true;
+            ostringstream msg;
+            msg << "Specular strength " << fixed << setprecision(2) << m_specularStrength;
+            showNotice(msg.str(), 1.5);
+        }
+        else if ((a_action == GLFW_PRESS || a_action == GLFW_REPEAT) && a_key == GLFW_KEY_COMMA) {
+            m_attLinear = cClamp(m_attLinear - 0.01, 0.0, 0.5);
+            m_attenuationMode = 1;
+            ostringstream msg;
+            msg << "Attenuation linear " << fixed << setprecision(3) << m_attLinear
+                << "  (higher = dimmer when farther)";
+            showNotice(msg.str(), 1.5);
+        }
+        else if ((a_action == GLFW_PRESS || a_action == GLFW_REPEAT) && a_key == GLFW_KEY_PERIOD) {
+            m_attLinear = cClamp(m_attLinear + 0.01, 0.0, 0.5);
+            m_attenuationMode = 1;
+            ostringstream msg;
+            msg << "Attenuation linear " << fixed << setprecision(3) << m_attLinear
+                << "  (higher = dimmer when farther)";
+            showNotice(msg.str(), 1.5);
+        }
+        else if ((a_action == GLFW_PRESS || a_action == GLFW_REPEAT) && a_key == GLFW_KEY_F7) {
+            m_spotCutoffRad = cClamp(m_spotCutoffRad - 0.01, 0.04, 0.60);
+            ostringstream msg;
+            msg << "Beam half-angle " << fixed << setprecision(1)
+                << (m_spotCutoffRad * 180.0 / 3.1416) << " deg";
+            showNotice(msg.str(), 1.5);
+        }
+        else if ((a_action == GLFW_PRESS || a_action == GLFW_REPEAT) && a_key == GLFW_KEY_F8) {
+            m_spotCutoffRad = cClamp(m_spotCutoffRad + 0.01, 0.04, 0.60);
+            ostringstream msg;
+            msg << "Beam half-angle " << fixed << setprecision(1)
+                << (m_spotCutoffRad * 180.0 / 3.1416) << " deg";
+            showNotice(msg.str(), 1.5);
+        }
+        else if ((a_action == GLFW_PRESS || a_action == GLFW_REPEAT) && a_key == GLFW_KEY_SEMICOLON) {
+            m_spotFocus = cClamp(m_spotFocus - 0.25, 0.25, 8.0);
+            ostringstream msg;
+            msg << "Beam focus " << fixed << setprecision(2) << m_spotFocus
+                << "  (lower = broader inside the cone)";
+            showNotice(msg.str(), 1.5);
+        }
+        else if ((a_action == GLFW_PRESS || a_action == GLFW_REPEAT) && a_key == GLFW_KEY_APOSTROPHE) {
+            m_spotFocus = cClamp(m_spotFocus + 0.25, 0.25, 8.0);
+            ostringstream msg;
+            msg << "Beam focus " << fixed << setprecision(2) << m_spotFocus
+                << "  (higher = tighter core)";
+            showNotice(msg.str(), 1.5);
         }
 
         // Orbit around the current look-at. Hold for GLFW_REPEAT.

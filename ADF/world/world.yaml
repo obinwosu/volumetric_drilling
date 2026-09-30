@@ -15,11 +15,11 @@ conversion factor: 0.049664
 light1:
   namespace: lights/
   name: light1
-  location: {x: 0.0, y: 0.0, z: 0.25}
+  location: {x: 0.0, y: 0.0, z: 0.0} # was {x: 0.0, y: 0.0, z: 0.25}, 12 mm above the axis
   direction: {x: -1.0, y: 0.0, z: 0.0}
   spot exponent: 0.3
   shadow quality: 5
-  cutoff angle: 0.5
+  cutoff angle: 0.15 # half-angle in radians, about 8.6 degrees. Was 0.5 (about 29 degrees).
   parent: main_camera
 
 light2:

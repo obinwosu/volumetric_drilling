@@ -12,6 +12,34 @@ uniform int uSmoothingLevel;
 uniform float uAlphaThreshold;
 uniform bool uEnableDVR;
 
+// 0 = no distance falloff (microscope default). 1 = mild clamped falloff.
+// Choice: a surgical microscope should not visibly dim or brighten across the
+// normal working range, so mode 0 leaves the factor at 1.
+// Mode 1 uses 1 / (constant + linear*d + quadratic*d^2), then clamps it.
+// d is surface-to-bulb distance in scene units (1 unit = 49.7 mm).
+// With constant 1, linear 0.02, quadratic 0:
+//   d = 0.5  (~25 mm)  -> about 0.99
+//   d = 7.5  (~375 mm) -> about 0.87
+//   d = 25   (far dolly) would be about 0.67, but the clamp holds it at 0.85.
+uniform int uAttenuationMode;
+uniform float uAttConstant;
+uniform float uAttLinear;
+uniform float uAttQuadratic;
+uniform float uAttClampMin;
+uniform float uAttClampMax;
+
+// 0 = current material specular (strength 1, shininess from the material, 64).
+// 1 = strength and shininess below. Strength scales the white highlight.
+// Shininess is the exponent: higher keeps the hotspot tighter on surfaces
+// whose normals point at the microscope, and drops oblique cavity walls faster.
+uniform int uUseRevisedSpecular;
+uniform float uSpecularStrength;
+uniform float uShininess;
+
+// How fast the beam falls from the optical axis to the cone edge.
+// 1 = smooth fade. Higher = a tighter bright core.
+uniform float uSpotFocus;
+
 vec3 dx = vec3(uGradientDelta.x, 0.0, 0.0);
 vec3 dy = vec3(0.0, uGradientDelta.y, 0.0);
 vec3 dz = vec3(0.0, 0.0, uGradientDelta.z);
@@ -153,6 +181,47 @@ vec3 refine(vec3 a, vec3 b, float isosurface, float direction)
 //  properties.
 //----------------------------------------------------------------------
 
+float lightAttenuation(vec3 p, vec4 lp)
+{
+    // Directional lights (w == 0) and mode 0 have no distance term.
+    if (uAttenuationMode <= 0 || lp.w == 0.0) {
+        return 1.0;
+    }
+
+    float d = distance(p, lp.xyz);
+    float denom = uAttConstant + uAttLinear * d + uAttQuadratic * d * d;
+    denom = max(denom, 0.0001);
+    return clamp(1.0 / denom, uAttClampMin, uAttClampMax);
+}
+
+// Cone around the optical axis. Center of the view stays at full brightness.
+// Bone farther off the axis fades, then goes black outside the cutoff.
+// The old shader ignored this cone, so the whole specimen was lit.
+float spotlightFactor(vec3 p, vec4 lp)
+{
+    float cutoffCos = gl_LightSource[0].spotCosCutoff;
+    if (lp.w == 0.0 || cutoffCos <= 0.0) {
+        return 1.0;
+    }
+
+    vec3 spotDir = normalize((gl_ModelViewMatrixInverse * vec4(gl_LightSource[0].spotDirection, 0.0)).xyz);
+    vec3 fromLight = normalize(p - lp.xyz);
+    float spotCos = dot(fromLight, spotDir);
+    if (spotCos <= cutoffCos) {
+        return 0.0;
+    }
+
+    float angle = acos(clamp(spotCos, -1.0, 1.0));
+    float cutoffAngle = acos(clamp(cutoffCos, -1.0, 1.0));
+    float t = clamp(1.0 - angle / max(cutoffAngle, 0.001), 0.0, 1.0);
+    t = t * t * (3.0 - 2.0 * t);
+    float focus = max(uSpotFocus, 0.0);
+    if (focus != 1.0) {
+        t = pow(t, focus);
+    }
+    return t;
+}
+
 vec3 shade(vec3 p, vec3 v, vec3 n)
 {
     vec4 lp = gl_ModelViewMatrixInverse * gl_LightSource[0].position;
@@ -161,11 +230,21 @@ vec3 shade(vec3 p, vec3 v, vec3 n)
     float cos_i = max(dot(n, l), 0.0);
     float cos_h = max(dot(n, h), 0.0);
 
+    float shininess = gl_FrontMaterial.shininess;
+    vec3 specColor = gl_FrontLightProduct[0].specular.rgb;
+    if (uUseRevisedSpecular != 0) {
+        shininess = max(uShininess, 1.0);
+        specColor *= uSpecularStrength;
+    }
+
+    float beam = lightAttenuation(p, lp) * spotlightFactor(p, lp);
     vec3 Ia = gl_FrontLightProduct[0].ambient.rgb;
     vec3 Id = gl_FrontLightProduct[0].diffuse.rgb * cos_i;
-    vec3 Is = gl_FrontLightProduct[0].specular.rgb * pow(cos_h, gl_FrontMaterial.shininess);
+    vec3 Is = specColor * pow(clamp(cos_h, 0.0, 1.0), shininess);
 
-    return (Ia + Id + Is);
+    // The whole contribution follows the beam, including ambient, so bone
+    // outside the cone is black rather than flat-lit.
+    return beam * (Ia + Id + Is);
 }
 
 

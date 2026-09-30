@@ -87,6 +87,8 @@ protected:
     // Move main_camera along the current look axis. Positive = dolly in (keep orientation).
     void dollyCamera(double distanceTowardVolume);
 
+    void applyVolumeLightingUniforms();
+
     struct CanonicalView {
         string id;
         string label;
@@ -180,6 +182,21 @@ private:
     bool m_enableVolumeSmoothing = false;
 
     int m_volumeSmoothingLevel = 2;
+
+    // 0 = no distance falloff. 1 = mild clamped falloff. See dvr/shader.fs.
+    int m_attenuationMode = 0;
+    double m_attConstant = 1.0;
+    double m_attLinear = 0.02;
+    double m_attQuadratic = 0.0;
+    double m_attClampMin = 0.85;
+    double m_attClampMax = 1.0;
+    bool m_revisedSpecular = true;
+    double m_specularStrength = 0.45;
+    double m_shininess = 48.0;
+    // Half-angle of the microscope beam. 0.15 rad is about 8.6 degrees.
+    double m_spotCutoffRad = 0.15;
+    // 1 = smooth fade to the cone edge. Higher pulls brightness toward the axis.
+    double m_spotFocus = 2.0;
 
     cLabel* m_volumeSmoothingLabel;
 
