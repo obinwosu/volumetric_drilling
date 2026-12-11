@@ -46,6 +46,7 @@ def tumor_series_order(series: list) -> list:
 
 class TumorPanel(QtWidgets.QGroupBox):
     labels_changed = pyqtSignal()  # preview labels (self.preview) changed: redraw
+    saved = pyqtSignal()  # the tumor was written on the CT grid (<work>/tumor/)
 
     def __init__(self, python=None, say=print):
         super().__init__("4. Tumor (optional): automatic, then click to add (Shift+click removes)")
@@ -252,6 +253,7 @@ class TumorPanel(QtWidgets.QGroupBox):
                 text += f". Total {total:.2f} mL."
             if result.get("ct_file") and name in ("save", "auto"):
                 text += " Saved on the CT grid."
+                self.saved.emit()
             self.status.setText(text)
         self._done()
 

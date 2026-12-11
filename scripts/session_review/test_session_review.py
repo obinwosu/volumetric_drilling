@@ -9,6 +9,7 @@ import sys
 import tempfile
 
 os.environ["FIVRS_REVIEW_NO_3D"] = "1"
+os.environ["MASTOID_APP"] = "/nonexistent"  # this machine may have the expert review site
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import numpy as np  # noqa: E402

@@ -41,7 +41,7 @@ import structures  # noqa: E402
 
 MAX_STRUCTURES = 60
 DATA_FOLDERS = (("expert_drillings_dev", "Development"), ("expert_drillings", "Expert"),
-                ("reviewable_sessions", "Main"))
+                ("reviewable_sessions", "Main"), ("legacy_sessions", "Legacy 2022-23"))
 SOLID_ALPHA = dataset.SOLID_ALPHA
 BURR_COLORS = {1: "#7fd1ae", 2: "#e7c66b", 4: "#6fa8dc", 6: "#d98cb3"}
 
@@ -432,6 +432,8 @@ def discover(base) -> list[dict]:
             folder = path.parent
             who = meta.get("participant") or {}
             person = f"{who.get('last_name', '')}, {who.get('first_name', '')}".strip(", ") or folder.parent.parent.name
+            if folder_name == "legacy_sessions":  # Their name fields hold "P04" and a trial number.
+                person = folder.parent.parent.name
             out.append({"folder": folder, "kind": kind, "development": kind == "Development", "person": person,
                         "specimen": (meta.get("specimen") or {}).get("name") or folder.parent.name,
                         "number": int(meta.get("session_number") or folder.name.split("_")[-1]),

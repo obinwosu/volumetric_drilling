@@ -1,11 +1,11 @@
-"""Main tab's "Generate reviewable session": record a normal session for the Review tab.
+"""Launch tab's "Generate reviewable session": record a normal session for the Review tab.
 
 Uses the UR5 recorder, so a session has the same files and opens the same way:
     <recording base>/reviewable_sessions/<person>/<anatomy>/session_NNN/
 plus one row in <recording base>/reviewable_sessions/sessions.csv.
 
 The drill waits until the recorder holds the starting volume, so no cut is missed. If the recorder
-cannot start or stops, the drill is released and the simulator carries on: on the Main tab a
+cannot start or stops, the drill is released and the simulator carries on: on the Launch tab a
 recording problem never blocks drilling. The box was ticked on purpose, so sessions are kept
 without asking; Close Simulation waits for the recording so its replay can be checked.
 """

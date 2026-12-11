@@ -91,17 +91,30 @@ def progress(fraction, text):
 # ---------------------------------------------------------------- DICOM
 
 
+USABLE_MODALITIES = ("CT", "MR")
+MIN_SLICES = 20  # fewer: a scout / localizer, a single screenshot, a dose page
+
+
 def scan(dicom_dir: pathlib.Path):
-    """Every series below dicom_dir: uid, folder, slice count, description (no patient data)."""
+    """Every series anywhere below dicom_dir (subfolders and symlinked folders too): uid, folder,
+    slice count, description and a few acquisition tags (no patient data). A series spread over
+    several folders is listed once, from the folder holding most of it. ``skip`` says why a series
+    is no use here (a scout, a dose report, ...); the tabs leave those out of their lists."""
+    import hashlib
+    import os
+
     import SimpleITK as sitk
 
     sitk.ProcessObject.SetGlobalWarningDisplay(False)  # folders without DICOM are expected
-    series = []
-    folders = [dicom_dir] + sorted(p for p in dicom_dir.rglob("*") if p.is_dir())
+    found = {}
+    folders = []
+    for root, dirs, _files in os.walk(dicom_dir, followlinks=True):
+        dirs[:] = sorted(d for d in dirs if not d.startswith("."))
+        folders.append(pathlib.Path(root))
     for folder in folders:
         for uid in sitk.ImageSeriesReader.GetGDCMSeriesIDs(str(folder)) or ():
             files = sitk.ImageSeriesReader.GetGDCMSeriesFileNames(str(folder), uid)
-            if not files:
+            if not files or (uid in found and found[uid]["slices"] >= len(files)):
                 continue
             info = {"uid": uid, "folder": str(folder), "slices": len(files)}
             try:
@@ -121,11 +134,31 @@ def scan(dicom_dir: pathlib.Path):
                     rows=tag("0028|0010"),
                     columns=tag("0028|0011"),
                     pixel_spacing=tag("0028|0030"),
+                    image_type=tag("0008|0008"),
+                    series_number=tag("0020|0011"),
+                    study_date=tag("0008|0020"),
+                    frame_of_reference=tag("0020|0052"),
+                    # who the series belongs to, as a short hash only (no patient data leaves here):
+                    # lets the tab warn when a CT and an MRI from one folder are different patients
+                    patient=hashlib.sha256(tag("0010|0020").encode()).hexdigest()[:12] if tag("0010|0020") else "",
                 )
             except RuntimeError as exc:
                 info["note"] = str(exc).splitlines()[0]
-            series.append(info)
-    return series
+            info["skip"] = skip_reason(info)
+            found[uid] = info
+    return list(found.values())
+
+
+def skip_reason(info: dict) -> str:
+    """'' for a CT / MR volume worth listing, else why not."""
+    modality = info.get("modality") or ""
+    if modality and modality not in USABLE_MODALITIES:
+        return f"{modality}, not CT / MR"
+    if "LOCALIZER" in (info.get("image_type") or "").upper():
+        return "scout / localizer"
+    if info.get("slices", 0) < MIN_SLICES:
+        return f"only {info.get('slices', 0)} images"
+    return ""
 
 
 def read_series(folder: str, uid: str):
@@ -314,6 +347,33 @@ def allow_checkpoint_numpy(torch):
     torch.serialization.add_safe_globals(allowed)
 
 
+def lowmem_logits_to_labels(original):
+    """Wrap nnU-Net's convert_predicted_logits_to_segmentation_with_correct_shape so the labels need little
+    host memory. nnU-Net resamples the logits and takes a float32 softmax of all 18 classes before the argmax:
+    over 22 GB of host memory for a 50 mm box (killed under the tab's memory cap). The box is already on the
+    model grid, so resampling changes nothing, and the argmax of the logits is the argmax of the softmax:
+    take it in slabs. Anything else (another shape, regions, probabilities asked for) goes to nnU-Net."""
+    import torch
+    from acvl_utils.cropping_and_padding.bounding_boxes import bounding_box_to_slice
+
+    def convert(predicted_logits, plans_manager, configuration_manager, label_manager, properties_dict,
+                return_probabilities=False, *args, **kwargs):
+        shape = tuple(properties_dict["shape_after_cropping_and_before_resampling"])
+        if (return_probabilities or label_manager.has_regions or not isinstance(predicted_logits, torch.Tensor)
+                or tuple(predicted_logits.shape[1:]) != shape):
+            return original(predicted_logits, plans_manager, configuration_manager, label_manager, properties_dict,
+                            return_probabilities, *args, **kwargs)
+        dtype = np.uint8 if len(label_manager.foreground_labels) < 255 else np.uint16
+        seg = np.empty(shape, dtype=dtype)
+        for z in range(0, shape[0], 32):
+            seg[z:z + 32] = torch.argmax(predicted_logits[:, z:z + 32].float(), 0).numpy().astype(dtype)
+        out = np.zeros(properties_dict["shape_before_cropping"], dtype=dtype)
+        out[bounding_box_to_slice(properties_dict["bbox_used_for_cropping"])] = seg
+        return out.transpose(plans_manager.transpose_backward)
+
+    return convert
+
+
 def segment(work: pathlib.Path, cropped, folds, tbone_dir: pathlib.Path, mirroring: bool, device: str):
     import SimpleITK as sitk
     import torch
@@ -377,7 +437,13 @@ def segment(work: pathlib.Path, cropped, folds, tbone_dir: pathlib.Path, mirrori
     started = time.time()
     if torch_device.type == "cuda":
         torch.cuda.reset_peak_memory_stats()
-    labels = predictor.predict_single_npy_array(array, props, None, None, False)
+    import nnunetv2.inference.predict_from_raw_data as nnunet_predict
+    convert = nnunet_predict.convert_predicted_logits_to_segmentation_with_correct_shape
+    nnunet_predict.convert_predicted_logits_to_segmentation_with_correct_shape = lowmem_logits_to_labels(convert)
+    try:
+        labels = predictor.predict_single_npy_array(array, props, None, None, False)
+    finally:
+        nnunet_predict.convert_predicted_logits_to_segmentation_with_correct_shape = convert
     seconds = time.time() - started
     peak = torch.cuda.max_memory_allocated() / 2**30 if torch_device.type == "cuda" else 0.0
     print(f"Inference {seconds:.1f} s, peak GPU memory {peak:.1f} GiB", flush=True)
@@ -509,8 +575,11 @@ def run(args):
     seg = sitk.GetImageFromArray(labels)
     seg.CopyInformation(cropped)
     sitk.WriteImage(seg, str(work / "segmentation.nii.gz"), True)
-    progress(0.9, "Writing the simulator volume")
-    result = write_volume(labels, MODEL_SPACING_MM, args.name, args.laterality, args.factor, pathlib.Path(args.repo))
+    if args.no_volume:      # Add a volume tab: the simulator volume is made later, from the reviewed case
+        result = {}         # (scripts/segmentation/case_to_volume.py)
+    else:
+        progress(0.9, "Writing the simulator volume")
+        result = write_volume(labels, MODEL_SPACING_MM, args.name, args.laterality, args.factor, pathlib.Path(args.repo))
     result.update(work=str(work), folds=folds, seconds=round(seconds, 1), peak_gpu_gib=round(peak, 2),
                   name=args.name, laterality=args.laterality, crop_mm=args.size, center=list(args.center),
                   mirroring=not args.no_mirroring,
@@ -539,6 +608,7 @@ def main(argv=None):
     p.add_argument("--factor", type=int, default=2, help="Downsampling for the simulator (1 = 0.1 mm, 2 = 0.2 mm)")
     p.add_argument("--no-mirroring", action="store_true", help="Skip test-time mirroring (8x faster)")
     p.add_argument("--no-postprocessing", action="store_true")
+    p.add_argument("--no-volume", action="store_true", help="segmentation only (work/segmentation.nii.gz), no simulator volume")
     p.add_argument("--device", default="cuda")
     p.add_argument("--tbone-dir", default=os.environ.get("TBONE_SEG_DIR", str(DEFAULT_TBONE_DIR)))
     p.add_argument("--repo", default=str(REPO), help=argparse.SUPPRESS)

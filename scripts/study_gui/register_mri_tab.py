@@ -1,4 +1,7 @@
-"""Launcher tab "Register MRI": line an MRI up with a temporal bone CT, automatically.
+"""Line an MRI up with a temporal bone CT, automatically: the MRI step of the "Add a volume" tab.
+
+add_volume_tab.py embeds this panel (embedded=True): the CT and MRI series come from that tab's
+scans, so its own step 1 is hidden. Standalone (the old "Register MRI" tab) it picks them itself.
 
 1. Choose the CT and the MRI (DICOM folders; one folder holding both is fine).
 2. Register: scripts/registration/mri_ct_worker.py runs in the tbone-seg venv (it has
@@ -171,11 +174,14 @@ class FusedView(QtWidgets.QLabel):
 
 
 class RegisterMriPanel(QtWidgets.QWidget):
-    def __init__(self, ui=None, tbone_dir=None, slicer_path=None, save=None, tumor_python=None):
+    registered = pyqtSignal(str)  # a registration was shown: its folder
+
+    def __init__(self, ui=None, tbone_dir=None, slicer_path=None, save=None, tumor_python=None, embedded=False):
         """save(key, value): stores a setting in gui_setup.yaml (the Slicer path).
         tumor_python: Python of the nnInteractive venv (default ../nninteractive/.venv)."""
         super().__init__()
         self.ui = ui
+        self.embedded = embedded
         self.tbone_dir = pathlib.Path(tbone_dir or DEFAULT_TBONE_DIR).expanduser()
         self.python = self.tbone_dir / ".venv" / "bin" / "python"
         self.slicer_setting = slicer_path
@@ -226,8 +232,9 @@ class RegisterMriPanel(QtWidgets.QWidget):
         hint.setStyleSheet("color: gray;")
         grid.addWidget(hint, 2, 0, 1, 3)
         layout.addWidget(scans)
+        scans.setVisible(not self.embedded)
 
-        run = QtWidgets.QGroupBox("2. Register")
+        run = QtWidgets.QGroupBox("Register the MRI to the CT" if self.embedded else "2. Register")
         row = QtWidgets.QHBoxLayout(run)
         self.go_button = QtWidgets.QPushButton("Register MRI to CT")
         self.go_button.setStyleSheet("font-weight: bold; padding: 8px;")
@@ -247,7 +254,8 @@ class RegisterMriPanel(QtWidgets.QWidget):
         row.addWidget(self.open_button)
         layout.addWidget(run)
 
-        check = QtWidgets.QGroupBox("3. Check (mouse wheel: move through the slices; click: move the crosshair)")
+        check = QtWidgets.QGroupBox(("Check it" if self.embedded else "3. Check")
+                                    + " (mouse wheel: move through the slices; click: move the crosshair)")
         check_layout = QtWidgets.QVBoxLayout(check)
         controls = QtWidgets.QHBoxLayout()
         self.result_label = QtWidgets.QLabel("No result yet.")
@@ -308,6 +316,8 @@ class RegisterMriPanel(QtWidgets.QWidget):
         check_layout.addLayout(buttons)
         layout.addWidget(check, 1)
         layout.addWidget(self.tumor)
+        if self.embedded:
+            self.tumor.setTitle("Tumor (optional): automatic, then click to add (Shift+click removes)")
 
         self.log = QtWidgets.QPlainTextEdit()
         self.log.setReadOnly(True)
@@ -436,6 +446,23 @@ class RegisterMriPanel(QtWidgets.QWidget):
         self._say(f"{folder}: {len(found['ct'])} CT and {len(found['mri'])} MR series.")
         self._set_enabled()
 
+    def use_scans(self, ct, mri, mr_series=()):
+        """Embedded: the CT and MRI series chosen on the Add a volume tab (scan dicts as tbone_worker
+        lists them); mr_series: every MR series found, offered for the tumor too."""
+        for kind, chosen in (("ct", ct), ("mri", mri)):
+            self.series[kind] = [chosen] if chosen else []
+            combo = self.combos[kind]
+            combo.blockSignals(True)
+            combo.clear()
+            if chosen:
+                combo.addItem(chosen.get("description") or "(no name)")
+                self.folder_labels[kind].setText(chosen.get("folder", ""))
+            combo.blockSignals(False)
+        if self.tumor.opened_uid is None:  # a new folder: its MR series only
+            self.tumor.series = []
+        self.tumor.offer_series([s for s in mr_series if s.get("modality") in ("MR", "", None)])
+        self._set_enabled()
+
     def _chosen(self, kind):
         index = self.combos[kind].currentIndex()
         items = self.series[kind]
@@ -494,6 +521,7 @@ class RegisterMriPanel(QtWidgets.QWidget):
         self._update_views()
         self._set_enabled()
         self._say(f"Result: {work}")
+        self.registered.emit(str(work))
 
     def _direction(self):
         return np.array(self.result.get("preview_direction") or np.eye(3).ravel()).reshape(3, 3)

@@ -13,6 +13,7 @@ import study_chooser
 import proctor_pause
 import add_volume_tab
 import register_mri_tab
+import edit_volume_tab
 import expert_drilling_tab
 import review_tab
 import reviewable_session
@@ -64,6 +65,27 @@ def wivrn_nvidia_extension_problem():
         "Run this, then quit and reopen the WiVRn dashboard and reconnect the Quest:\n"
         f"  flatpak install -y flathub {ext_id}"
     )
+
+
+ANATOMY_GROUPS = ["Patient cases", "Training anatomies", "Specimens and research volumes", "Tools"]
+
+
+def anatomy_group(vinfo, yaml_data=None) -> str:
+    """Section of the Launch tab's anatomy list: a volumeN entry's ``group:`` in gui_setup.yaml, else from its
+    name and description (patient cases come from Add a volume / Review & edit: "tbone nnU-Net", "MRI", ...)."""
+    for key, entry in (yaml_data or {}).items():
+        if isinstance(entry, dict) and entry.get("group") and str(entry.get("adf_path", "")).endswith(
+                pathlib.Path(str(vinfo.adf_path)).name):
+            return entry["group"]
+    name, desc = (vinfo.name or "").lower(), (vinfo.description or "").lower()
+    adf = pathlib.Path(str(vinfo.adf_path)).name.lower()
+    if "gaze" in adf or "marker" in name:
+        return "Tools"
+    if re.match(r"anatomy [a-z0-9]+$", name):
+        return "Training anatomies"
+    if any(w in desc for w in ("tbone nnu-net", "schwannoma", "from mri", "built from mri", "segmented from ct")):
+        return "Patient cases"
+    return "Specimens and research volumes"
 
 
 def read_adf_laterality(adf_path):
@@ -126,138 +148,161 @@ def load_canonical_views():
 # RTX view start-up status for the headset card (scripts/rtx_view/hud_overlay.py).
 RTX_LOADING_PATH = pathlib.Path("/tmp/fivrs-rtx/rtx_loading.json")
 
+# The skull base viewer's look (~/vs-skullbase-pipeline/scripts/viewer_template.html): midnight slate, muted
+# section titles, small rounded controls, one blue accent; the primary action (Start simulation) in the accent.
 MIDNIGHT_OCEAN_STYLE = """
 QWidget {
-    background-color: #0B1C2C;
-    color: #E6EEF5;
-    font-size: 18px;
+    background-color: #14181d;
+    color: #dde3ea;
+    font-family: "Inter", "Noto Sans", "Ubuntu", "DejaVu Sans", sans-serif;
+    font-size: 14px;
 }
+QMainWindow, QDialog { background-color: #111418; }
 QTabWidget::pane {
-    border: 1px solid #1E3A4F;
-    background-color: #0B1C2C;
+    border: 1px solid #2b323c;
+    border-radius: 8px;
+    background-color: #14181d;
+    top: -1px;
 }
 QTabBar::tab {
-    background-color: #12283A;
-    color: #9BB0C3;
-    padding: 12px 22px;
-    font-size: 18px;
-    border: 1px solid #1E3A4F;
-    border-bottom: none;
-    margin-right: 2px;
+    background-color: transparent;
+    color: #8a96a6;
+    padding: 9px 18px;
+    border: none;
+    border-bottom: 2px solid transparent;
+    margin-right: 4px;
+    font-size: 13px;
+    letter-spacing: 0.5px;
 }
+QTabBar::tab:hover { color: #c9d3df; }
 QTabBar::tab:selected {
-    background-color: #1E3A4F;
-    color: #E6EEF5;
+    color: #dde3ea;
+    border-bottom: 2px solid #6aa9ff;
 }
 QGroupBox {
-    background-color: #12283A;
-    border: 1px solid #1E3A4F;
-    border-radius: 6px;
-    margin-top: 16px;
-    padding-top: 14px;
-    font-size: 18px;
-    font-weight: bold;
+    background-color: #181c22;
+    border: 1px solid #2b323c;
+    border-radius: 8px;
+    margin-top: 18px;
+    padding: 12px 10px 10px 10px;
+    font-weight: normal;
 }
 QGroupBox::title {
     subcontrol-origin: margin;
-    left: 10px;
-    padding: 0 8px;
-    color: #9BB0C3;
-    font-size: 18px;
+    left: 12px;
+    padding: 0 6px;
+    color: #8a96a6;
+    font-size: 12px;
+    letter-spacing: 1px;
 }
-QLabel {
-    background-color: transparent;
-    color: #E6EEF5;
-}
+QLabel { background-color: transparent; color: #dde3ea; }
 QScrollArea, QAbstractScrollArea {
-    background-color: #0F2433;
-    border: 1px solid #1E3A4F;
+    background-color: #14181d;
+    border: none;
 }
+QScrollBar:vertical, QScrollBar:horizontal { background: #14181d; border: none; width: 10px; height: 10px; }
+QScrollBar::handle { background: #2b323c; border-radius: 5px; min-height: 24px; min-width: 24px; }
+QScrollBar::handle:hover { background: #3a4350; }
+QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }
 QRadioButton, QCheckBox {
     background-color: transparent;
-    color: #E6EEF5;
-    spacing: 10px;
-    font-size: 18px;
+    color: #dde3ea;
+    spacing: 8px;
 }
 QRadioButton::indicator, QCheckBox::indicator {
-    width: 22px;
-    height: 22px;
-    border: 1px solid #1E3A4F;
-    border-radius: 3px;
-    background-color: #0F2433;
+    width: 15px;
+    height: 15px;
+    border: 1px solid #3a4350;
+    background-color: #0f1216;
 }
+QCheckBox::indicator { border-radius: 3px; }
+QRadioButton::indicator { border-radius: 8px; }
 QRadioButton::indicator:checked, QCheckBox::indicator:checked {
-    background-color: #2F8FBF;
-    border-color: #2F8FBF;
+    background-color: #6aa9ff;
+    border-color: #6aa9ff;
 }
-QCheckBox[loggingActive="true"] {
-    color: #F0A8A8;
-    font-weight: bold;
+QRadioButton:disabled, QCheckBox:disabled, QLabel:disabled { color: #5c6673; }
+QCheckBox[loggingActive="true"] { color: #ff8a8a; font-weight: bold; }
+QCheckBox[loggingActive="true"]::indicator:checked { background-color: #e05555; border-color: #e05555; }
+QComboBox, QTextEdit, QPlainTextEdit, QLineEdit, QSpinBox, QDoubleSpinBox {
+    background-color: #0f1216;
+    color: #dde3ea;
+    border: 1px solid #2b323c;
+    border-radius: 5px;
+    padding: 5px 8px;
+    selection-background-color: #2a4f86;
+    min-height: 22px;
 }
-QCheckBox[loggingActive="true"]::indicator:checked {
-    background-color: #C45C5C;
-    border-color: #C45C5C;
+QComboBox:hover, QLineEdit:hover, QSpinBox:hover, QDoubleSpinBox:hover { border-color: #3a4350; }
+QComboBox:focus, QTextEdit:focus, QPlainTextEdit:focus, QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus {
+    border: 1px solid #6aa9ff;
 }
-QComboBox, QTextEdit, QPlainTextEdit, QLineEdit {
-    background-color: #0F2433;
-    color: #E6EEF5;
-    border: 1px solid #1E3A4F;
-    border-radius: 4px;
-    padding: 8px;
-    font-size: 18px;
-    selection-background-color: #2F8FBF;
-    min-height: 28px;
-}
-QComboBox:focus, QTextEdit:focus, QPlainTextEdit:focus, QLineEdit:focus {
-    border: 1px solid #2F8FBF;
-}
-QComboBox::drop-down {
-    border: none;
-    width: 32px;
-}
+QComboBox::drop-down { border: none; width: 24px; }
 QComboBox QAbstractItemView {
-    background-color: #0F2433;
-    color: #E6EEF5;
-    selection-background-color: #2F8FBF;
-    border: 1px solid #1E3A4F;
+    background-color: #181c22;
+    color: #dde3ea;
+    selection-background-color: #2a4f86;
+    border: 1px solid #2b323c;
+    outline: none;
 }
 QPushButton {
-    background-color: #1E3A4F;
-    color: #E6EEF5;
-    border: 1px solid #2F8FBF;
-    border-radius: 4px;
-    padding: 10px 18px;
-    font-size: 18px;
-    min-height: 36px;
+    background-color: #2b323c;
+    color: #dde3ea;
+    border: 1px solid #3a4350;
+    border-radius: 5px;
+    padding: 6px 14px;
+    min-height: 22px;
 }
-QPushButton:hover {
-    background-color: #2A4F68;
-}
-QPushButton:pressed {
-    background-color: #163042;
-}
+QPushButton:hover { background-color: #3a4350; }
+QPushButton:pressed { background-color: #232931; }
+QPushButton:disabled { color: #5c6673; background-color: #1e232a; border-color: #2b323c; }
 QPushButton#button_start_simulation {
-    background-color: #1F6F8B;
-    color: #E6EEF5;
-    border: 1px solid #2F8FBF;
-    font-size: 22px;
+    background-color: #2a4f86;
+    border: 1px solid #3d6db3;
+    font-size: 20px;
     font-weight: bold;
-    min-height: 72px;
+    min-height: 64px;
+    border-radius: 8px;
 }
-QPushButton#button_start_simulation:hover {
-    background-color: #2589A8;
+QPushButton#button_start_simulation:hover { background-color: #335d9c; }
+QPushButton#button_start_simulation[simRunning="true"] { background-color: #8a2f2f; border-color: #c45c5c; }
+QPushButton#button_start_simulation[simRunning="true"]:hover { background-color: #a03838; }
+QProgressBar {
+    background-color: #0f1216;
+    border: 1px solid #2b323c;
+    border-radius: 5px;
+    text-align: center;
+    color: #dde3ea;
+    min-height: 18px;
 }
-QPushButton#button_start_simulation[simRunning="true"] {
-    background-color: #C45C5C;
-    border-color: #E08080;
+QProgressBar::chunk { background-color: #2a4f86; border-radius: 4px; }
+QSlider::groove:horizontal { height: 4px; background: #2b323c; border-radius: 2px; }
+QSlider::sub-page:horizontal { background: #6aa9ff; border-radius: 2px; }
+QSlider::handle:horizontal { background: #dde3ea; width: 14px; height: 14px; margin: -5px 0; border-radius: 7px; }
+QTableWidget, QTableView, QListWidget, QTreeWidget {
+    background-color: #0f1216;
+    alternate-background-color: #14181d;
+    gridline-color: #222830;
+    border: 1px solid #2b323c;
+    border-radius: 5px;
+    selection-background-color: #2a4f86;
 }
-QPushButton#button_start_simulation[simRunning="true"]:hover {
-    background-color: #D46A6A;
+QTableView::indicator, QListView::indicator {
+    width: 14px; height: 14px; border: 1px solid #4a5563; border-radius: 3px; background-color: #0f1216;
 }
-QMessageBox, QInputDialog {
-    background-color: #12283A;
-    color: #E6EEF5;
+QTableView::indicator:checked, QListView::indicator:checked { background-color: #6aa9ff; border-color: #6aa9ff; }
+QHeaderView::section {
+    background-color: #181c22;
+    color: #8a96a6;
+    border: none;
+    border-bottom: 1px solid #2b323c;
+    padding: 5px 6px;
+    font-size: 12px;
 }
+QToolTip { background-color: #181c22; color: #dde3ea; border: 1px solid #3a4350; padding: 5px; }
+QMessageBox, QInputDialog { background-color: #181c22; color: #dde3ea; }
+QMenu { background-color: #181c22; border: 1px solid #2b323c; }
+QMenu::item:selected { background-color: #2a4f86; }
 """
 
 
@@ -295,6 +340,7 @@ class Ui(QtWidgets.QWidget):
         anatomy_layout = QVBoxLayout(anatomy_container)
         anatomy_layout.setAlignment(Qt.AlignTop)
         self.anatomy_layout = anatomy_layout
+        self.anatomy_groups = {}   # group name -> its layout, in ANATOMY_GROUPS order
         for i, vinfo in enumerate(self.gui_configuration.volumes_info):
             radio = self._add_anatomy_radio(vinfo)
             if i == 0:
@@ -437,26 +483,35 @@ class Ui(QtWidgets.QWidget):
                 save=lambda key: self.gui_configuration.save_value(study_chooser.SETTING, key))
             tabs.addTab(self.study_chooser, "Study")
 
-        # "Add a volume": CT DICOM -> segmentation -> new anatomy (add_volume_tab.py).
+        # "Add a volume": DICOM -> CT segmentation -> new anatomy, with the optional MRI step
+        # (registration to the CT, tumor) and Publish to Skull Base Viewer (add_volume_tab.py).
         if tabs is not None:
             self.add_volume_panel = add_volume_tab.AddVolumePanel(
-                self, self.gui_configuration.yaml_data.get("tbone_seg_dir") or None)
-            tabs.addTab(self.add_volume_panel, "Add a volume")
-            # "Register MRI": MRI -> CT rigid registration, checked here or in 3D Slicer.
-            self.register_mri_panel = register_mri_tab.RegisterMriPanel(
                 self, self.gui_configuration.yaml_data.get("tbone_seg_dir") or None,
                 slicer_path=self.gui_configuration.yaml_data.get(register_mri_tab.SLICER_SETTING) or None,
                 save=self.gui_configuration.save_value,
                 tumor_python=self.gui_configuration.yaml_data.get("nninteractive_python") or None)
-            tabs.addTab(self.register_mri_panel, "Register MRI")
+            tabs.addTab(self.add_volume_panel, "Add a volume")
+            self.register_mri_panel = self.add_volume_panel.mri_panel  # the MRI step (no tab of its own)
+            # "Review & edit": check a segmentation on its scans, then publish it (edit_volume_tab.py).
+            self.edit_volume_panel = edit_volume_tab.EditVolumePanel(self)
+            tabs.addTab(self.edit_volume_panel, "Review && edit")
             # "UR5": recorded expert drillings of the cadaveric specimens, for the robot policy.
             self.expert_panel = expert_drilling_tab.ExpertDrillingPanel(
                 self, save=self.gui_configuration.save_value)
             tabs.addTab(self.expert_panel, "UR5")
             # "Review": any recorded session: video, curves, 3D. Loads when first opened.
             self.review_panel = review_tab.ReviewPanel(self)
-            tabs.addTab(self.review_panel, "Review")
-        # Main tab's "Generate reviewable session" box.
+            tabs.addTab(self.review_panel, "Recordings")
+            # Workflow order: launch, make a case, check it, then the studies, recordings, research tools,
+            # settings last. Tabs are found by their widget (layout.ui defines Launch and Advanced).
+            order = [self.findChild(QtWidgets.QWidget, "tab_main"), self.add_volume_panel, self.edit_volume_panel,
+                     self.study_chooser, self.review_panel, self.expert_panel]
+            tabs.setTabText(tabs.indexOf(order[0]), "Launch")
+            for target, widget in enumerate(w for w in order if w is not None and tabs.indexOf(w) >= 0):
+                tabs.tabBar().moveTab(tabs.indexOf(widget), target)
+            tabs.setCurrentIndex(0)
+        # Launch tab's "Generate reviewable session" box.
         self.reviewable = reviewable_session.ReviewableSession(self)
 
         # Every tab scrolls, so the window fits any screen. Start Simulation stays visible.
@@ -502,8 +557,34 @@ class Ui(QtWidgets.QWidget):
             self.active_volume_name = name
         self.print_info(f"Renamed anatomy {old} to {name}.")
 
+    def _anatomy_group_layout(self, group):
+        """The list section for a group (header + its radios), created in ANATOMY_GROUPS order."""
+        if group in self.anatomy_groups:
+            return self.anatomy_groups[group]
+        header = QtWidgets.QLabel(group.upper())
+        header.setStyleSheet("color: #8a96a6; font-size: 11px; letter-spacing: 1px; padding: 10px 0 2px 2px;")
+        box = QtWidgets.QWidget()
+        layout = QVBoxLayout(box)
+        layout.setContentsMargins(4, 0, 0, 0)
+        layout.setSpacing(2)
+        rank = ANATOMY_GROUPS.index(group) if group in ANATOMY_GROUPS else len(ANATOMY_GROUPS)
+        # insert before the first section that comes later in the order (else before the stretch at the end)
+        position = self.anatomy_layout.count()
+        if position and self.anatomy_layout.itemAt(position - 1).spacerItem() is not None:
+            position -= 1
+        for name, (lay, head, r) in sorted(self.anatomy_groups.items(), key=lambda kv: kv[1][2]):
+            if r > rank:
+                position = self.anatomy_layout.indexOf(head)
+                break
+        self.anatomy_layout.insertWidget(position, header)
+        self.anatomy_layout.insertWidget(position + 1, box)
+        self.anatomy_groups[group] = (layout, header, rank)
+        return self.anatomy_groups[group]
+
     def _add_anatomy_radio(self, vinfo):
         radio = QtWidgets.QRadioButton(vinfo.name)
+        if vinfo.description:
+            radio.setToolTip(vinfo.description)
         radio.setContextMenuPolicy(Qt.CustomContextMenu)
         radio.customContextMenuRequested.connect(lambda pos, r=radio: self._anatomy_menu(r, pos))
         radio.volume_name = vinfo.name
@@ -511,13 +592,22 @@ class Ui(QtWidgets.QWidget):
         radio.volume_info = vinfo
         radio.toggled.connect(self.radio_button_volume_selection)
         self.anatomy_button_group.addButton(radio)
-        # Above the stretch at the end, if it is there yet.
-        stretch_at = self.anatomy_layout.count() - 1
-        if stretch_at >= 0 and self.anatomy_layout.itemAt(stretch_at).spacerItem() is not None:
-            self.anatomy_layout.insertWidget(stretch_at, radio)
-        else:
-            self.anatomy_layout.addWidget(radio)
+        self._anatomy_group_layout(anatomy_group(vinfo, self.gui_configuration.yaml_data))[0].addWidget(radio)
         return radio
+
+    def open_review(self, case):
+        """Show a prepared case in the Review & edit tab."""
+        panel = getattr(self, "edit_volume_panel", None)
+        if panel is None:
+            return
+        panel.refresh_cases()
+        panel.open_case(case)
+        tabs = self.findChild(QtWidgets.QTabWidget, "tabWidget")
+        if tabs is not None:
+            for index in range(tabs.count()):
+                widget = tabs.widget(index)
+                if widget is panel or (hasattr(widget, "widget") and widget.widget() is panel):
+                    tabs.setCurrentIndex(index)
 
     def add_volume(self, name, adf_path, icon_path, description=""):
         """A volume made in the "Add a volume" tab: list it (or update it) and select it."""
@@ -538,7 +628,7 @@ class Ui(QtWidgets.QWidget):
 
     def start_simulation_on_selected_volume(self):
         """From the "Add a volume" tab: start the simulator on the volume just added, with the
-        Main tab's settings. Returns a line for the tab's log."""
+        Launch tab's settings. Returns a line for the tab's log."""
         if self._ambf_process.state() != QProcess.NotRunning:
             return "The simulator is already running; close it and press Start simulation to drill the new volume."
         if self.study_mode:
@@ -848,7 +938,7 @@ class Ui(QtWidgets.QWidget):
         return bool(widget is not None and widget.isChecked())
 
     def start_expert_simulation(self, request):
-        """Start the simulator with the Expert drilling tab's settings. The Main tab's own
+        """Start the simulator with the Expert drilling tab's settings. The Launch tab's own
         anatomy and options are left as they are."""
         kept = (self.active_volume_adf, self.active_volume_name, self.active_volume_info)
         self.expert_launch = request
@@ -1638,6 +1728,8 @@ class Ui(QtWidgets.QWidget):
         self.haptic_monitor.shutdown()
         if getattr(self, "register_mri_panel", None) is not None:
             self.register_mri_panel.tumor.shutdown()
+        if getattr(self, "edit_volume_panel", None) is not None:
+            self.edit_volume_panel.shutdown()       # the editing worker (nnInteractive)
         self._ambf_process.close()
         self._pupil_process.close()
         self.study_manager.close()

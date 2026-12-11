@@ -1,7 +1,7 @@
 """Launcher tab "UR5": record expert drillings of the cadaveric specimens.
 
 Lists the specimens of scripts/expert_drilling/specimens.yaml, takes the expert's first and
-last name, and offers the Main tab's launch options. Defaults: Fastest rendering, drill only.
+last name, and offers the Launch tab's launch options. Defaults: Fastest rendering, drill only.
 
 Every session is recorded. Start simulator keeps the drill locked until the recorder holds the
 starting volume, so no cut is missed. Closing the RTX view (or the simulator) ends the session and

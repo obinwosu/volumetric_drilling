@@ -26,6 +26,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 sys.path.insert(0, str(HERE))
 import session_data as data  # noqa: E402
+import expert_comments  # noqa: E402
 import gpu_scene  # noqa: E402
 import share_panel  # noqa: E402
 
@@ -120,6 +121,7 @@ class CurvePanel(QtWidgets.QWidget):
         self.keys = []
         self.span = (0.0, 1.0)
         self.cursor_t = 0.0
+        self.highlight = None  # the stretch just before a picked expert comment
         self._cache = None
         self._cache_key = None
         self.setMouseTracking(False)
@@ -216,6 +218,9 @@ class CurvePanel(QtWidgets.QWidget):
         if key != self._cache_key:
             self._cache, self._cache_key = self._render(), key
         painter.drawPixmap(0, 0, self._cache)
+        if self.highlight and self.highlight[1] >= self.span[0] and self.highlight[0] <= self.span[1]:
+            a, b = self._x(max(self.highlight[0], self.span[0])), self._x(min(self.highlight[1], self.span[1]))
+            painter.fillRect(QtCore.QRectF(a, 0, max(b - a, 1), self.height()), QtGui.QColor(240, 179, 94, 60))
         keys = [k for k in self.keys if self.session is not None and k in self.session.channels]
         if not keys:
             painter.setPen(QtGui.QColor("#9BB0C3"))
@@ -656,6 +661,13 @@ class ReviewWindow(QtWidgets.QWidget):
         self.vertical.setStretchFactor(1, 2)
         main_layout.addWidget(self.vertical, 1)
 
+        self.comments = expert_comments.CommentPanel(CurvePanel.GUTTER)
+        self.comments.seek.connect(self.seek)
+        self.comments.play_from.connect(self._play_from)
+        self.comments.finished.connect(self._comment_heard)
+        self.comments.changed.connect(self._update_curves)
+        main_layout.addWidget(self.comments)
+
         self.timeline = Timeline()
         self.timeline.seek.connect(self.seek)
         main_layout.addWidget(self.timeline)
@@ -742,7 +754,19 @@ class ReviewWindow(QtWidgets.QWidget):
             leaf.setData(0, Qt.UserRole, str(entry["folder"]))
             leaf.setToolTip(0, entry["started"])
             specimen.addChild(leaf)
-        for kind in ("Expert", "Main", "Development"):
+        cases = expert_comments.cases()
+        if cases:
+            top = QtWidgets.QTreeWidgetItem(["Expert review cases"])
+            batches = {}
+            for number, batch, folder in cases:
+                if batch not in batches:
+                    batches[batch] = QtWidgets.QTreeWidgetItem([f"Batch {batch}"])
+                    top.addChild(batches[batch])
+                leaf = QtWidgets.QTreeWidgetItem([f"Case {number}"])
+                leaf.setData(0, Qt.UserRole, str(folder))
+                batches[batch].addChild(leaf)
+            self.tree.addTopLevelItem(top)
+        for kind in ("Expert", "Main", "Legacy 2022-23", "Development"):
             if kind in groups:
                 self.tree.addTopLevelItem(groups[kind]["item"])
         self.tree.expandAll()
@@ -783,6 +807,11 @@ class ReviewWindow(QtWidgets.QWidget):
             self._show_info()
             self.scene.set_session(session, 0.0)
             self._set_enabled(True)
+            self._refresh(force=True)
+            shown = not self.comments.isHidden()
+            self.comments.set_session(folder, session.duration)
+            if not self.comments.isHidden() and not shown:  # the rows take height: keep the video and 3D large
+                self.vertical.setSizes([640, 360])
             self._refresh(force=True)
             self.share.set_session(folder)
             self.setWindowTitle(f"FIVRS Session Review: {session.meta.get('specimen', {}).get('name', '')}, "
@@ -868,6 +897,7 @@ class ReviewWindow(QtWidgets.QWidget):
         self.playing = False
         self.timer.stop()
         self.button_play.setText("Play")
+        self.comments.stop()
         if self.session is not None:
             self._refresh(force=True)
 
@@ -889,6 +919,18 @@ class ReviewWindow(QtWidgets.QWidget):
                 self.pause()
                 return
         self._refresh()
+
+    def _comment_heard(self):
+        self.pause()
+        self.comments.end_solo()
+
+    def _play_from(self, t):
+        if self.session is None:
+            return
+        self.pause()
+        self.seek(t)
+        self.combo_speed.setCurrentIndex(self.combo_speed.findData(1.0))  # sound plays at 1x only
+        self.toggle_play()
 
     def seek(self, t):
         if self.session is None:
@@ -941,6 +983,7 @@ class ReviewWindow(QtWidgets.QWidget):
                                f"{number(force_value)} N   {number(speed)} mm/s")
         self._show_video(force=force)
         self._update_curves()
+        self.comments.sync(self.t, self.playing, float(self.combo_speed.currentData()))
         if self.scene.isVisible():
             now = time.monotonic()
             # The 3D view takes what time is left: it never holds the video back.
@@ -950,7 +993,7 @@ class ReviewWindow(QtWidgets.QWidget):
 
     def _update_curves(self):
         session = self.session
-        if session is None or not self.curve_panel.isVisible():
+        if session is None or not (self.curve_panel.isVisible() or self.comments.isVisible()):
             return
         window = float(self.combo_window.currentData() or 0.0)
         if window <= 0 or window >= session.duration:
@@ -958,7 +1001,9 @@ class ReviewWindow(QtWidgets.QWidget):
         else:
             start = float(np.clip(self.t - window / 2, 0.0, session.duration - window))
             stop = start + window
+        self.curve_panel.highlight = self.comments.highlight()
         self.curve_panel.set_view(start, stop, self.t)
+        self.comments.set_view((start, stop), self.t)
 
     def _show_video(self, force=False):
         session = self.session
@@ -1035,6 +1080,7 @@ class ReviewWindow(QtWidgets.QWidget):
             return
         self._shut_down = True
         self.timer.stop()
+        self.comments.shutdown()
         self.scene.shutdown()
         if self.session is not None:
             self.session.close()
