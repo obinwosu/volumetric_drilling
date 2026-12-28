@@ -206,6 +206,11 @@ volume39:
   icon_path: ./assets/pc123026.png
   name: "pc123026"
   description: 'pc123026: left ear, CT by tbone nnU-Net, tumor 0.40 mL (FIVRS_pc123026, 0.196 mm), 2026-12-28.'
+volume40:
+  adf_path: ../../ADF/volume_pc122926_0p196mm.yaml
+  icon_path: ./assets/pc122926.png
+  name: "pc122926"
+  description: 'pc122926: left ear from a whole-head CT with 2.5 mm slices, CT by tbone nnU-Net, tumor 11.10 mL in the volume of 25.1 mL (FIVRS_pc122926, 0.196 mm), 2026-12-28. Bone, EAC, ossicles (malleus, incus), sigmoid and tumor only: no labyrinth, IAC or nerves at this slice thickness.'
 volumes:
 - volume1
 - volume2
@@ -243,4 +248,5 @@ volumes:
 - volume37
 - volume38
 - volume39
+- volume40
 haptic_monitor: true
