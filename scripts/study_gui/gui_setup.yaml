@@ -207,10 +207,10 @@ volume39:
   name: "pc123026"
   description: 'pc123026: left ear, CT by tbone nnU-Net, tumor 0.40 mL (FIVRS_pc123026, 0.196 mm), 2026-12-28.'
 volume40:
-  adf_path: ../../ADF/volume_pc122926_0p196mm.yaml
+  adf_path: ../../ADF/volume_pc122926_0p200mm.yaml
   icon_path: ./assets/pc122926.png
   name: "pc122926"
-  description: 'pc122926: left ear from a whole-head CT with 2.5 mm slices. Bone, EAC, malleus and incus from the CT (tbone nnU-Net); labyrinth, sigmoid / jugular vein and tumor from the registered MRI (tumor 11.10 mL in the volume of 25.1 mL). No IAC, nerves or stapes at this CT slice thickness (FIVRS_pc122926, 0.196 mm), 2026-12-28.'
+  description: 'pc122926: left ear built from MRI only by the skull base pipeline (IMPORT_pc122926; T2 and post-contrast T1): bone, completed labyrinth, sigmoid / jugular vein and tumor (18.9 mL in the volume of 25.1 mL). Bone is solid, without air cells. No CT used (0.200 mm), 2026-12-28.'
 volumes:
 - volume1
 - volume2

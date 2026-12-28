@@ -1,0 +1,27 @@
+# AMBF Version: (0.1)
+bodies: []
+joints: []
+volumes: [VOLUME mastoidectomy_volume_low]
+high resolution path: ./meshes/high_res/
+low resolution path: ./meshes/low_res/
+ignore inter-collision: true
+namespace: /ambf/env/
+
+VOLUME mastoidectomy_volume_low:
+  name: mastoidectomy_volume_low
+  laterality: left
+  location:
+    position: {x: -6.121981958, y: 0.001159863, z: -0.241421321}  # placed 745mm away from camera given 1AU = 0.049664m
+    orientation: {r: -0.507109595, p: 1.160393717, y: 1.074091450}
+  scale: 1.0
+  # Physical size in AU (1 AU = 49.664 mm): x = image columns, y = image rows, z = slices.
+  dimensions: {x: 1.288660, y: 1.280606, z: 1.288660}
+  images:
+    path: ../resources/volumes/pc122926_0p200mm
+    prefix: plane00
+    format: png
+    count: 320
+  shaders:
+    path: ./shaders/dvr/
+    vertex: shader.vs
+    fragment: shader.fs
