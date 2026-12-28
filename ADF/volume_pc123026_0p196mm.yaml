@@ -11,11 +11,11 @@ VOLUME mastoidectomy_volume_low:
   name: mastoidectomy_volume_low
   laterality: left
   location:
-    position: {x: -6.135900744, y: -0.061395265, z: -0.164507328}  # placed 745mm away from camera given 1AU = 0.049664m
-    orientation: {r: -2.193627823, p: 1.195690938, y: -0.559636135}
+    position: {x: -5.997192597, y: -0.045867416, z: -0.122075875}  # placed 745mm away from camera given 1AU = 0.049664m
+    orientation: {r: -2.182694848, p: 1.196754681, y: -0.536616515}
   scale: 1.0
   # Physical size in AU (1 AU = 49.664 mm): x = image columns, y = image rows, z = slices.
-  dimensions: {x: 1.006363, y: 1.006363, z: 1.006363}
+  dimensions: {x: 1.006363, y: 1.294459, z: 1.006363}
   images:
     path: ../resources/volumes/pc123026_0p196mm
     prefix: plane00
