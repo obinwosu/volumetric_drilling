@@ -210,7 +210,7 @@ volume40:
   adf_path: ../../ADF/volume_pc122926_0p196mm.yaml
   icon_path: ./assets/pc122926.png
   name: "pc122926"
-  description: 'pc122926: left ear from a whole-head CT with 2.5 mm slices, CT by tbone nnU-Net, tumor 11.10 mL in the volume of 25.1 mL (FIVRS_pc122926, 0.196 mm), 2026-12-28. Bone, EAC, ossicles (malleus, incus), sigmoid and tumor only: no labyrinth, IAC or nerves at this slice thickness.'
+  description: 'pc122926: left ear from a whole-head CT with 2.5 mm slices. Bone, EAC, malleus and incus from the CT (tbone nnU-Net); labyrinth, sigmoid / jugular vein and tumor from the registered MRI (tumor 11.10 mL in the volume of 25.1 mL). No IAC, nerves or stapes at this CT slice thickness (FIVRS_pc122926, 0.196 mm), 2026-12-28.'
 volumes:
 - volume1
 - volume2
