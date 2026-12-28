@@ -201,6 +201,11 @@ volume38:
   icon_path: ./assets/121026_right_tb_ct.png
   name: "121026 Right TB CT"
   description: '121026 Right TB CT: right ear, CT by tbone nnU-Net (FIVRS_121026cttb, 0.196 mm), 2026-12-10.'
+volume39:
+  adf_path: ../../ADF/volume_pc123026_0p196mm.yaml
+  icon_path: ./assets/pc123026.png
+  name: "pc123026"
+  description: 'pc123026: left ear, CT by tbone nnU-Net, tumor 0.40 mL (FIVRS_pc123026, 0.196 mm), 2026-12-28.'
 volumes:
 - volume1
 - volume2
@@ -237,4 +242,5 @@ volumes:
 - volume36
 - volume37
 - volume38
+- volume39
 haptic_monitor: true
