@@ -22,7 +22,11 @@ labels:
   bdffa9: carotis_interna          # 189,255,169  Carotis Interna
   ffea87: sinus_dura               # 255,234,135  Sinus_Dura
   # add_tumor_to_volume.py
-  be6eaa: vestibular_schwannoma    # 190,110,170  Vestibular schwannoma
+  be6eaa: vestibular_schwannoma    # 190,110,170  Vestibular schwannoma (its canal part where d68cbe is present)
+  # scripts/retrosigmoid/write_volume.py
+  d68cbe: vestibular_schwannoma_cpa  # 214,140,190  CPA part of the tumor
+  cd7869: brainstem                # 205,120,105  Brainstem
+  af96cd: cerebellum               # 175,150,205  Cerebellum
   # tbone nnU-Net sigmoid sinus and dura, split 2026-11-15 (were 6eb8d1 together)
   2864a0: sigmoid_sinus            # 40,100,160  Sigmoid Sinus
   aad7e8: dura                     # 170,215,232  Dura

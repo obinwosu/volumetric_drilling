@@ -3,8 +3,8 @@
 
     ../tbone-seg-nnunetv2/.venv/bin/python -I scripts/retrosigmoid/write_volume.py --work W --name N --laterality right
 
-Uses tbone_worker.write_volume, with three labels added: tumor (the color the tumor anatomies use),
-brainstem and cerebellum. Everything is drillable voxels in AMBF, as the tumor already is.
+Uses tbone_worker.write_volume, with four labels added: tumor (the color the tumor anatomies use; the canal
+part when label 21, the CPA part, is also present), brainstem and cerebellum. Everything is drillable voxels in AMBF, as the tumor already is.
 """
 import argparse
 import json
@@ -18,7 +18,8 @@ REPO = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "scripts" / "segmentation"))
 import tbone_worker as tw  # noqa: E402
 
-EXTRA = {18: ("Vestibular schwannoma", (190, 110, 170)), 19: ("Brainstem", (205, 120, 105)), 20: ("Cerebellum", (175, 150, 205))}
+EXTRA = {18: ("Vestibular schwannoma", (190, 110, 170)), 19: ("Brainstem", (205, 120, 105)), 20: ("Cerebellum", (175, 150, 205)),
+         21: ("Vestibular schwannoma CPA part", (214, 140, 190))}
 
 
 def main():

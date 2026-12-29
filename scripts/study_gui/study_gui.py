@@ -19,6 +19,7 @@ import review_tab
 import reviewable_session
 import haptic_monitor_toggle
 import haptics_preset
+import structure_picker
 import scrollable_tabs
 
 import datetime
@@ -984,6 +985,21 @@ class Ui(QtWidgets.QWidget):
                 if not pathlib.Path(volume_adf).is_file():
                     self.print_info(f"ERROR! Missing upstream-look volume {volume_adf}")
                     return
+            # Which structures of this anatomy load (structure_picker.py). Studies and UR5
+            # recordings always load the whole anatomy.
+            self._launch_volume_adf = volume_adf
+            if not self.study_mode and not self.expert_launch:
+                try:
+                    left_out = structure_picker.choose(self, volume_adf, self.active_volume_name)
+                    if left_out is None:
+                        return
+                    if left_out:
+                        self.print_info(f"Leaving out {len(left_out)} structure(s) of {self.active_volume_name}...")
+                        QtWidgets.QApplication.processEvents()
+                    volume_adf = str(structure_picker.loaded_adf(volume_adf, left_out))
+                except Exception as error:  # never block a launch on the picker
+                    self.print_info(f"Structure choice skipped ({error}); loading the whole anatomy.")
+                self._launch_volume_adf = volume_adf
             # The stream cameras open hidden AMBF windows. On AMBF 3 those freeze
             # AMBF's event loop on its first frame, so nothing moves. The RTX view
             # and the headset do not use them.
@@ -1246,7 +1262,7 @@ class Ui(QtWidgets.QWidget):
             + ("export FIVRS_EYE_PIPELINE=1 && " if options.get("eye_pipeline") else "")
             + (f"export FIVRS_RECORD_HZ={int(options['record_hz'])} FIVRS_RECORD_WIDTH={int(options['record_width'])} && "
                if options.get("record_hz") else "")
-            + f"exec \"{venv_python}\" \"{script}\" --anatomy-adf \"{self.active_volume_adf}\""
+            + f"exec \"{venv_python}\" \"{script}\" --anatomy-adf \"{getattr(self, '_launch_volume_adf', None) or self.active_volume_adf}\""
             + (" --headset" if headset else "")
             + (" --no-stream" if self.study_mode else "")
             # Study without the headset (development): the study text goes in this window.
@@ -1334,7 +1350,7 @@ class Ui(QtWidgets.QWidget):
             return
         if self._fluid_process.state() != QProcess.NotRunning:
             self._stop_fluid()
-        adf = self.active_volume_adf
+        adf = getattr(self, "_launch_volume_adf", None) or self.active_volume_adf
         command = (
             "set +u && "
             f"exec \"{venv_python}\" \"{script}\" --no-ambf --no-rtx --measure-s 0 "

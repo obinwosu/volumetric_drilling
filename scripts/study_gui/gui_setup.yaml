@@ -210,7 +210,7 @@ volume40:
   adf_path: ../../ADF/volume_pc122926_0p200mm.yaml
   icon_path: ./assets/pc122926.png
   name: "pc122926"
-  description: 'pc122926: left ear built from MRI only by the skull base pipeline (IMPORT_pc122926; T2 and post-contrast T1): bone, completed labyrinth, sigmoid / jugular vein and tumor (18.9 mL in the volume of 25.1 mL). Bone is solid, without air cells. No CT used (0.200 mm), 2026-12-28.'
+  description: 'pc122926: left ear built from MRI only by the skull base pipeline (IMPORT_pc122926; T2 and post-contrast T1): bone, completed labyrinth, sigmoid / jugular vein, tumor (canal part and CPA part, 18.9 mL in the volume of 25.1 mL), brainstem and cerebellum, as the pipeline viewer shows them. Choose what loads at Start Simulation. Bone is solid, without air cells. No CT used (0.200 mm), 2026-12-29.'
 volumes:
 - volume1
 - volume2

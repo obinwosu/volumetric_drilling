@@ -27,6 +27,9 @@ hdf5_files
 
 *.blend1
 
+# Structures chosen at Start Simulation (scripts/study_gui/structure_picker.py): regenerable
+ADF/loaded_*.yaml
+
 # Local study GUI temp
 scripts/study_gui/Simulator_Recordings/tmp/
 

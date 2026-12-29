@@ -35,6 +35,9 @@ NAMES = {
     "6eb8d1": "Sigmoid sinus + dura", "ffea87": "Sigmoid sinus + dura",
     # Other
     "be6eaa": "Vestibular schwannoma",
+    "d68cbe": "Tumor: CPA part",
+    "cd7869": "Brainstem",
+    "af96cd": "Cerebellum",
     "640000": "Mandible",
     "ffe1d6": "Ear canal",
 }
